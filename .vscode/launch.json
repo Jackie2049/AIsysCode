@@ -1,0 +1,13 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "C/C++ Runner: Debug Session",
+      "type": "lldb",
+      "request": "launch",
+      "args": [],
+      "cwd": "/Volumes/Archive/Huawei/proj-mindie/看代码/MindIE-Motor/tests/ms/dt/coordinator/request_test",
+      "program": "/Volumes/Archive/Huawei/proj-mindie/看代码/MindIE-Motor/tests/ms/dt/coordinator/request_test/build/Debug/outDebug"
+    }
+  ]
+}
