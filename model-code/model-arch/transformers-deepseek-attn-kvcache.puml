@@ -1,0 +1,235 @@
+@startuml Transformers Cache System & DeepSeek MLA Architecture
+!define AWSPUML https://raw.githubusercontent.com/awslabs/aws-icons-for-plantuml/v18.0/dist
+!include AWSPUML/AWSCommon.puml
+
+title Transformers KV缓存系统与DeepSeek MLA架构类图
+
+' Base PyTorch classes - PyTorch基础类
+class nn.Module {
+    PyTorch神经网络模块基类
+    +forward(*args, **kwargs)
+    +parameters()
+    +to(device)
+}
+
+class PretrainedConfig {
+    预训练模型配置基类
+    定义模型架构参数
+}
+
+class PreTrainedModel {
+    预训练模型基类
+    +config: PretrainedConfig
+    +init_weights()
+    +save_pretrained(path)
+    +from_pretrained(path)
+}
+
+' Cache System - 缓存系统
+class Cache {
+    KV缓存容器基类
+    +layers: List[CacheLayerMixin]
+    +layer_class_to_replicate: type[CacheLayerMixin]
+    +offloading: bool
+    +update(key_states, value_states, layer_idx, cache_kwargs): tuple[torch.Tensor, torch.Tensor]
+    +get_seq_length(layer_idx): int
+    +get_mask_sizes(cache_position, layer_idx): tuple[int, int]
+    +__init__(layers, layer_class_to_replicate, offloading)
+}
+
+class CacheLayerMixin {
+    单层缓存抽象基类
+    +keys: torch.Tensor
+    +values: torch.Tensor
+    +is_initialized: bool
+    +lazy_initialization(key_states)
+    +update(key_states, value_states, cache_kwargs): tuple[torch.Tensor, torch.Tensor]
+    +get_seq_length(): int
+    +get_mask_sizes(cache_position): tuple[int, int]
+    +offload(): CPU内存卸载
+    +prefetch(): GPU内存预取
+    +reset(): 重置缓存
+    +reorder_cache(beam_idx): beam search重排序
+}
+
+class DynamicCache {
+    动态增长KV缓存实现
+    支持自回归生成时的动态扩展
+    +to_legacy_cache(): 转换为传统格式
+    +__init__(config, offloading, offload_only_non_sliding)
+}
+
+class DynamicLayer {
+    动态缓存层实现
+    存储动态增长的KV张量
+    +keys: torch.Tensor  # [batch, heads, seq_len, head_dim]
+    +values: torch.Tensor # [batch, heads, seq_len, head_dim]
+    +dtype: torch.dtype
+    +device: torch.device
+    +lazy_initialization(key_states): 初始化空张量
+    +update(key_states, value_states, cache_kwargs): 拼接新KV
+}
+
+' DeepSeek MLA Components - DeepSeek MLA组件
+class DeepseekV3Config {
+    DeepSeek-V3配置类
+    MLA注意力 + MoE参数定义
+    +hidden_size: int = 7168
+    +num_attention_heads: int = 128
+    +qk_head_dim: int = 192
+    +qk_nope_head_dim: int = 128
+    +qk_rope_head_dim: int = 64
+    +v_head_dim: int = 128
+    +q_lora_rank: int = 1536
+    +kv_lora_rank: int = 512
+    +n_routed_experts: int = 256
+    +num_experts_per_tok: int = 8
+}
+
+class DeepseekV3PreTrainedModel {
+    DeepSeek-V3预训练模型基类
+    V3系列模型的基础功能
+    +_can_compile_fullgraph: bool = False
+    +_init_weights(module)
+}
+
+class DeepseekV3Attention {
+    DeepSeek-V3 MLA注意力机制
+    多头潜在注意力实现
+    +config: DeepseekV3Config
+    +layer_idx: int
+    +q_lora_rank: int
+    +kv_lora_rank: int
+    +qk_nope_head_dim: int
+    +qk_rope_head_dim: int
+    +v_head_dim: int
+    +scaling: float
+    +q_proj: nn.Linear or None
+    +q_a_proj: nn.Linear or None
+    +q_a_layernorm: DeepseekV3RMSNorm or None
+    +q_b_proj: nn.Linear or None
+    +kv_a_proj_with_mqa: nn.Linear
+    +kv_a_layernorm: DeepseekV3RMSNorm
+    +kv_b_proj: nn.Linear
+    +o_proj: nn.Linear
+    +forward(hidden_states, position_embeddings, attention_mask, past_key_values, ...): tuple[torch.Tensor, torch.Tensor]
+}
+
+class DeepseekV3RMSNorm {
+    DeepSeek-V3 RMS归一化
+    +weight: nn.Parameter
+    +variance_epsilon: float
+    +forward(hidden_states): torch.Tensor
+}
+
+class DeepseekV3RotaryEmbedding {
+    DeepSeek-V3 RoPE位置编码
+    +max_seq_len_cached: int
+    +rope_type: str
+    +inv_freq: torch.Tensor
+    +attention_scaling: float
+    +forward(x, position_ids): tuple[torch.Tensor, torch.Tensor]
+}
+
+class DeepseekV3DecoderLayer {
+    DeepSeek-V3解码器层
+    +hidden_size: int
+    +self_attn: DeepseekV3Attention
+    +mlp: DeepseekV3MLP or DeepseekV3MoE
+    +input_layernorm: DeepseekV3RMSNorm
+    +post_attention_layernorm: DeepseekV3RMSNorm
+    +forward(hidden_states, attention_mask, past_key_values, ...): torch.Tensor
+}
+
+class DeepseekV3Model {
+    DeepSeek-V3基础模型
+    +embed_tokens: nn.Embedding
+    +layers: nn.ModuleList[DeepseekV3DecoderLayer]
+    +norm: DeepseekV3RMSNorm
+    +rotary_emb: DeepseekV3RotaryEmbedding
+    +forward(input_ids, attention_mask, past_key_values, ...): BaseModelOutputWithPast
+}
+
+class DeepseekV3ForCausalLM {
+    DeepSeek-V3因果语言模型
+    +model: DeepseekV3Model
+    +lm_head: nn.Linear
+    +vocab_size: int
+    +forward(input_ids, attention_mask, past_key_values, labels, ...): CausalLMOutputWithPast
+}
+
+' Inheritance relationships - 继承关系 (空心三角)
+PretrainedConfig <|-- DeepseekV3Config
+
+PreTrainedModel <|-- DeepseekV3PreTrainedModel
+
+DeepseekV3PreTrainedModel <|-- DeepseekV3Model
+DeepseekV3PreTrainedModel <|-- DeepseekV3ForCausalLM
+
+nn.Module <|-- DeepseekV3Attention
+nn.Module <|-- DeepseekV3RMSNorm
+nn.Module <|-- DeepseekV3RotaryEmbedding
+nn.Module <|-- DeepseekV3DecoderLayer
+
+Cache <|-- DynamicCache
+CacheLayerMixin <|-- DynamicLayer
+
+' Composition relationships - 组合关系 (实心菱形)
+DeepseekV3ForCausalLM *-- DeepseekV3Model : model
+DeepseekV3Model *-- "nn.Embedding" : embed_tokens
+DeepseekV3Model *-- DeepseekV3DecoderLayer : layers (ModuleList)
+DeepseekV3Model *-- DeepseekV3RMSNorm : norm
+DeepseekV3Model *-- DeepseekV3RotaryEmbedding : rotary_emb
+
+DeepseekV3DecoderLayer *-- DeepseekV3Attention : self_attn
+DeepseekV3DecoderLayer *-- DeepseekV3RMSNorm : input_layernorm
+DeepseekV3DecoderLayer *-- DeepseekV3RMSNorm : post_attention_layernorm
+
+DeepseekV3Attention *-- "nn.Linear" : q_proj (optional)
+DeepseekV3Attention *-- "nn.Linear" : q_a_proj (LoRA降维)
+DeepseekV3Attention *-- DeepseekV3RMSNorm : q_a_layernorm
+DeepseekV3Attention *-- "nn.Linear" : q_b_proj (LoRA升维)
+DeepseekV3Attention *-- "nn.Linear" : kv_a_proj_with_mqa
+DeepseekV3Attention *-- DeepseekV3RMSNorm : kv_a_layernorm
+DeepseekV3Attention *-- "nn.Linear" : kv_b_proj
+DeepseekV3Attention *-- "nn.Linear" : o_proj
+
+DynamicCache *-- DynamicLayer : layers (List)
+
+' Association relationships - 关联关系 (实线箭头)
+DeepseekV3Attention ..> Cache : uses_past_key_values
+DeepseekV3Attention ..> DynamicCache : calls_update()
+DeepseekV3Model ..> DynamicCache : receives_past_key_values
+DeepseekV3ForCausalLM ..> DynamicCache : manages_past_key_values
+
+DeepseekV3DecoderLayer ..> DeepseekV3MLP : or
+DeepseekV3DecoderLayer ..> DeepseekV3MoE : or
+
+' All ForCausalLM have lm_head - 所有语言模型都有输出头
+DeepseekV3ForCausalLM *-- "nn.Linear" : lm_head
+
+note as cache_system_note
+    **KV缓存系统详解：**
+    - Cache: 抽象容器，管理多层缓存
+    - DynamicCache: 动态增长缓存实现
+    - DynamicLayer: 单层动态KV存储
+    - 通过torch.cat在seq维度拼接新token
+end note
+
+note as mla_attention_note
+    **MLA注意力机制：**
+    - LoRA分解Query投影 (1536降维)
+    - 压缩KV表示 (512维)
+    - 分离RoPE位置编码
+    - 标准格式缓存存储
+end note
+
+note as model_hierarchy_note
+    **模型层次结构：**
+    - ForCausalLM包含Model实例
+    - Model包含多层DecoderLayer
+    - DecoderLayer组合Attention + MLP/MoE
+    - Attention实现MLA机制
+end note
+
+@enduml

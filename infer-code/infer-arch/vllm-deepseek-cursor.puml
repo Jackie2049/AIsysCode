@@ -1,0 +1,317 @@
+@startuml vLLM DeepSeek Class Diagram
+
+package "Reasoning Parsers" as reasoning {
+    abstract class ReasoningParser {
+        + extract_reasoning_content()
+        + extract_reasoning_content_streaming()
+        + is_reasoning_end()
+    }
+    
+    class DeepSeekR1ReasoningParser {
+        - start_token: "<think>"
+        - end_token: "</think>"
+        + extract_reasoning_content_streaming()
+        + extract_content_ids()
+    }
+    
+    class MistralReasoningParser {
+        - start_token: "<think>"
+        - end_token: "</think>"
+    }
+    
+    ReasoningParser <|-- DeepSeekR1ReasoningParser
+    DeepSeekR1ReasoningParser <|-- MistralReasoningParser
+}
+
+package "Tool Parsers" as tool_parsers {
+    class ToolParser {
+        + parse_tool_calls()
+    }
+    
+    class DeepSeekV3ToolParser {
+        - tool_calls_start_token: "<｜tool▁calls▁begin｜>"
+        - tool_calls_end_token: "<｜tool▁calls▁end｜>"
+        - tool_call_start_token: "<｜tool▁call▁begin｜>"
+        - tool_call_end_token: "<｜tool▁call▁end｜>"
+        + parse_tool_calls_streaming()
+    }
+    
+    ToolParser <|-- DeepSeekV3ToolParser
+}
+
+package "Configurations" as configs {
+    class PretrainedConfig
+    
+    class DeepseekV2Config {
+        + hidden_size: int
+        + num_attention_heads: int
+        + num_hidden_layers: int
+        + qk_nope_head_dim: int
+        + qk_rope_head_dim: int
+        + v_head_dim: int
+        + n_routed_experts: int
+        + n_shared_experts: int
+        + routed_scaling_factor: float
+    }
+    
+    class DeepseekVLV2Config {
+        + vision_config: VisionEncoderConfig
+        + mlp_projector_config: MlpProjectorConfig
+        + language_config: DeepseekV2Config
+    }
+    
+    PretrainedConfig <|-- DeepseekV2Config
+    PretrainedConfig <|-- DeepseekVLV2Config
+}
+
+package "Core Components" as components {
+    class nn.Module
+    
+    package "MLP Components" as mlp {
+        class DeepseekMLP {
+            - gate_up_proj: MergedColumnParallelLinear
+            - down_proj: RowParallelLinear
+            - act_fn: SiluAndMul
+        }
+        
+        class DeepseekV2MLP {
+            - gate_up_proj: MergedColumnParallelLinear
+            - down_proj: RowParallelLinear
+            - act_fn: SiluAndMul
+        }
+        
+        nn.Module <|-- DeepseekMLP
+        nn.Module <|-- DeepseekV2MLP
+    }
+    
+    package "MoE Components" as moe {
+        class DeepseekMoE {
+            - gate: ReplicatedLinear
+            - experts: FusedMoE
+            - shared_experts: DeepseekMLP
+        }
+        
+        class DeepseekV2MoE {
+            - gate: ReplicatedLinear
+            - experts: FusedMoE
+            - shared_experts: DeepseekV2MLP
+            - routed_scaling_factor: float
+            + enable_eplb: bool
+        }
+        
+        nn.Module <|-- DeepseekMoE
+        nn.Module <|-- DeepseekV2MoE
+    }
+    
+    package "Attention Components" as attention {
+        class DeepseekAttention {
+            - q_proj: ColumnParallelLinear
+            - k_proj: ColumnParallelLinear
+            - v_proj: ColumnParallelLinear
+            - o_proj: RowParallelLinear
+            - rotary_emb: RotaryEmbedding
+        }
+        
+        class DeepseekV2Attention {
+            - q_a_proj: ReplicatedLinear (optional)
+            - q_a_layernorm: RMSNorm (optional)
+            - q_b_proj: ColumnParallelLinear (optional)
+            - q_proj: ColumnParallelLinear
+            - kv_a_proj_with_mqa: ReplicatedLinear
+            - kv_a_layernorm: RMSNorm
+            - kv_b_proj: ColumnParallelLinear
+            - o_proj: RowParallelLinear
+            - rotary_emb: get_rope()
+        }
+        
+        class DeepseekV2MLAAttention {
+            - fused_qkv_a_proj: MergedReplicatedLinear (optional)
+            - q_a_layernorm: RMSNorm (optional)
+            - q_b_proj: ColumnParallelLinear (optional)
+            - q_proj: ColumnParallelLinear
+            - kv_a_proj_with_mqa: ReplicatedLinear
+            - kv_a_layernorm: RMSNorm
+            - kv_b_proj: ColumnParallelLinear
+            - o_proj: RowParallelLinear
+            - mla_attn: Attention
+        }
+        
+        nn.Module <|-- DeepseekAttention
+        nn.Module <|-- DeepseekV2Attention
+        nn.Module <|-- DeepseekV2MLAAttention
+    }
+    
+    package "Decoder Layers" as decoder {
+        class DeepseekDecoderLayer {
+            - self_attn: DeepseekAttention
+            - mlp: DeepseekMLP or DeepseekMoE
+            - input_layernorm: RMSNorm
+            - post_attention_layernorm: RMSNorm
+        }
+        
+        class DeepseekV2DecoderLayer {
+            - self_attn: DeepseekV2Attention or DeepseekV2MLAAttention
+            - mlp: DeepseekV2MLP or DeepseekV2MoE
+            - input_layernorm: RMSNorm
+            - post_attention_layernorm: RMSNorm
+            - routed_scaling_factor: float
+        }
+        
+        nn.Module <|-- DeepseekDecoderLayer
+        nn.Module <|-- DeepseekV2DecoderLayer
+    }
+    
+    package "Models" as models {
+        class DeepseekModel {
+            - embed_tokens: VocabParallelEmbedding
+            - layers: DeepseekDecoderLayer[]
+            - norm: RMSNorm
+        }
+        
+        class DeepseekV2Model {
+            DeepSeek模型实现
+            - embed_tokens: VocabParallelEmbedding or PPMissingLayer
+            - layers: DeepseekV2DecoderLayer[]
+            - norm: RMSNorm or PPMissingLayer
+        }
+        
+        nn.Module <|-- DeepseekModel
+        nn.Module <|-- DeepseekV2Model
+    }
+}
+
+package "Rotary Embedding" as rotary {
+    class RotaryEmbedding
+    
+    class DeepseekScalingRotaryEmbedding {
+        - scaling_factor: float
+        - extrapolation_factor: float
+        - attn_factor: float
+        - beta_fast: int
+        - beta_slow: int
+    }
+    
+    RotaryEmbedding <|-- DeepseekScalingRotaryEmbedding
+}
+
+package "MTP Components" as mtp {
+    class DeepSeekMultiTokenPredictorLayer {
+        - enorm: RMSNorm
+        - hnorm: RMSNorm
+        - eh_proj: nn.Linear
+        - shared_head: SharedHead
+        - mtp_block: DeepseekV2DecoderLayer
+    }
+    
+    class DeepSeekMultiTokenPredictor {
+        - layers: Dict[str, DeepSeekMultiTokenPredictorLayer]
+        - embed_tokens: VocabParallelEmbedding
+        - logits_processor: LogitsProcessor
+        - mtp_start_layer_idx: int
+        - num_mtp_layers: int
+    }
+    
+    nn.Module <|-- DeepSeekMultiTokenPredictorLayer
+    nn.Module <|-- DeepSeekMultiTokenPredictor
+}
+
+package "Top-level Models" as top_models {
+    interface SupportsPP
+    interface MixtureOfExperts
+    interface SupportsMultiModal
+    
+    class DeepseekForCausalLM {
+        - config: PretrainedConfig
+        - model: DeepseekModel
+        - lm_head: ParallelLMHead
+        - logits_processor: LogitsProcessor
+        + get_input_embeddings()
+        + compute_logits()
+    }
+    
+    class DeepseekV2ForCausalLM {
+        DeepSeekV2/V3顶级入口
+        - config: PretrainedConfig
+        - model: DeepseekV2Model
+        - lm_head: ParallelLMHead or PPMissingLayer
+        - logits_processor: LogitsProcessor
+        - expert_weights: list
+        + set_eplb_state()
+        + update_physical_experts_metadata()
+    }
+    
+    class DeepseekV3ForCausalLM {
+        DeepSeekV2/V3顶级入口
+        ' Empty class inheriting from DeepseekV2ForCausalLM
+        ' Uses same architecture as V2
+    }
+    
+    class DeepseekVLV2ForCausalLM {
+        - config: DeepseekVLV2Config
+        - language_model: DeepseekV2ForCausalLM
+        - vision_encoder: SiglipVisionTransformer
+        - mlp_projector: MlpProjector
+        - projector_layernorm: RMSNorm
+        - image_newline: ParallelLMHead
+        + get_placeholder_str()
+    }
+    
+    class DeepSeekMTP {
+        - config: PretrainedConfig
+        - model: DeepSeekMultiTokenPredictor
+    }
+    
+    nn.Module <|-- DeepseekForCausalLM
+    nn.Module <|-- DeepseekV2ForCausalLM
+    nn.Module <|-- DeepseekVLV2ForCausalLM
+    nn.Module <|-- DeepSeekMTP
+    
+    SupportsPP <|.. DeepseekForCausalLM
+    SupportsPP <|.. DeepseekV2ForCausalLM
+    SupportsPP <|.. DeepseekVLV2ForCausalLM
+    SupportsPP <|.. DeepSeekMTP
+    
+    MixtureOfExperts <|.. DeepseekV2ForCausalLM
+    SupportsMultiModal <|.. DeepseekVLV2ForCausalLM
+    
+    DeepseekV2ForCausalLM <|-- DeepseekV3ForCausalLM
+}
+
+' Composition relationships
+DeepseekForCausalLM o-- DeepseekModel : model
+DeepseekV2ForCausalLM o-- DeepseekV2Model : model
+DeepseekVLV2ForCausalLM o-- DeepseekV2ForCausalLM : language_model
+DeepSeekMTP o-- DeepSeekMultiTokenPredictor : model
+
+DeepseekDecoderLayer o-- DeepseekAttention : self_attn
+DeepseekDecoderLayer o-- DeepseekMLP : mlp
+DeepseekDecoderLayer o-- DeepseekMoE : mlp
+
+DeepseekV2DecoderLayer o-- DeepseekV2Attention : self_attn
+DeepseekV2DecoderLayer o-- DeepseekV2MLAAttention : self_attn
+DeepseekV2DecoderLayer o-- DeepseekV2MLP : mlp
+DeepseekV2DecoderLayer o-- DeepseekV2MoE : mlp
+
+DeepseekModel o-- DeepseekDecoderLayer : layers
+DeepseekV2Model o-- DeepseekV2DecoderLayer : layers
+
+DeepSeekMultiTokenPredictor o-- DeepSeekMultiTokenPredictorLayer : layers
+DeepSeekMultiTokenPredictorLayer o-- DeepseekV2DecoderLayer : mtp_block
+
+' Notes
+note as N1
+    <b>Architecture Evolution:</b>
+    • V1: Basic transformer with standard attention
+    • V2/V3: MLA attention + MoE experts
+    • VL2: V2 + vision capabilities
+    • MTP: V2 + multi-token prediction
+end note
+
+note as N2
+    <b>Key Innovations:</b>
+    • MLA: Multi-head Latent Attention
+    • EPLB: Expert Parallel Load Balancing
+    • YaRN: Long-context scaling
+end note
+
+@enduml

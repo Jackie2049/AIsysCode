@@ -1,0 +1,280 @@
+@startuml DeepSeek Transformers - 完整成员（属性+方法）的类关系图
+
+!define AWSPUML https://raw.githubusercontent.com/awslabs/aws-icons-for-plantuml/v18.0/dist
+
+!include AWSPUML/AWSCommon.puml
+
+title DeepSeek Transformers - 完整成员（属性+方法）的类关系图
+
+' Base classes - 基础类
+
+class PretrainedConfig {
+    预训练模型配置基类
+}
+
+class PreTrainedModel {
+    预训练模型基类
+}
+
+class GenerationMixin {
+    生成功能混入类
+    提供文本生成方法
+}
+
+' DeepSeek-V3 Components - DeepSeek-V3组件
+
+class DeepseekV3Config {
+    DeepSeek-V3配置类
+    增强版MLA + MoE参数
+}
+
+class DeepseekV3PreTrainedModel {
+    DeepSeek-V3预训练模型基类
+    V3系列的基础功能
+}
+
+class DeepseekV3TopkRouter {
+    DeepSeek-V3 Top-k路由器
+    改进的专家选择算法
+    -- 属性 --
+    +config: DeepseekV3Config
+    +top_k: int (8)
+    +n_routed_experts: int (256)
+    +routed_scaling_factor: float (2.5)
+    +n_group: int (8)
+    +topk_group: int (4)
+    +norm_topk_prob: bool (True)
+    +weight: nn.Parameter (256×hidden_size)
+    +e_score_correction_bias: torch.Tensor (256)
+    -- 方法 --
+    +__init__(config)
+    +get_topk_indices(scores) → torch.Tensor
+    +forward(hidden_states) → tuple[torch.Tensor, torch.Tensor]
+}
+
+class DeepseekV3MoE {
+    DeepSeek-V3混合专家模块
+    256专家的增强实现
+    -- 属性 --
+    +config: DeepseekV3Config
+    +experts: nn.ModuleList[DeepseekV3MLP] (256个)
+    +gate: DeepseekV3TopkRouter
+    +shared_experts: DeepseekV3MLP
+    -- 方法 --
+    +__init__(config)
+    +moe(hidden_states, topk_indices, topk_weights) → torch.Tensor
+    +forward(hidden_states) → torch.Tensor
+}
+
+class DeepseekV3MLP {
+    DeepSeek-V3标准MLP
+    用于前几层、专家和共享专家
+    -- 属性 --
+    +config: DeepseekV3Config
+    +hidden_size: int
+    +intermediate_size: int
+    +gate_proj: nn.Linear (hidden_size→intermediate_size)
+    +up_proj: nn.Linear (hidden_size→intermediate_size)
+    +down_proj: nn.Linear (intermediate_size→hidden_size)
+    +act_fn: callable
+    -- 方法 --
+    +__init__(config, hidden_size=None, intermediate_size=None)
+    +forward(x) → torch.Tensor
+}
+
+class DeepseekV3Attention {
+    DeepSeek-V3 MLA注意力
+    支持YARN RoPE的增强版
+}
+
+class DeepseekV3DecoderLayer {
+    DeepSeek-V3解码器层
+    +self_attn: DeepseekV3Attention
+    +mlp: DeepseekV3MLP or DeepseekV3MoE
+    +input_layernorm: DeepseekV3RMSNorm
+    +post_attention_layernorm: DeepseekV3RMSNorm
+}
+
+class DeepseekV3Model {
+    DeepSeek-V3基础模型
+    V3架构的核心实现
+    +embed_tokens: nn.Embedding
+    +layers: nn.ModuleList[DeepseekV3DecoderLayer]
+    +norm: DeepseekV3RMSNorm
+}
+
+class DeepseekV3ForCausalLM {
+    DeepSeek-V3因果语言模型
+    V3架构的文本生成模型
+    +model: DeepseekV3Model
+    +lm_head: nn.Linear
+}
+
+' Janus Components - Janus组件 (VL模型的基础)
+
+class JanusPreTrainedModel {
+    Janus预训练模型基类
+    多模态基础功能
+}
+
+class JanusModel {
+    Janus多模态模型
+    视觉文本统一处理
+}
+
+class JanusForConditionalGeneration {
+    Janus条件生成模型
+    多模态文本生成
+    +model: JanusModel
+    +lm_head: nn.Linear
+}
+
+' DeepSeek-VL Components - DeepSeek-VL视觉语言组件
+
+class DeepseekVLConfig {
+    DeepSeek-VL配置类
+    多模态参数定义
+}
+
+class DeepseekVLPreTrainedModel {
+    DeepSeek-VL预训练模型基类
+    VL系列基础功能
+}
+
+class DeepseekVLAligner {
+    DeepSeek-VL对齐器
+    视觉到文本空间投影
+}
+
+class DeepseekVLModel {
+    DeepSeek-VL多模态模型
+    +vision_model: AutoModel
+    +aligner: DeepseekVLAligner
+    +language_model: AutoModel
+}
+
+class DeepseekVLForConditionalGeneration {
+    DeepSeek-VL条件生成模型
+    +model: DeepseekVLModel
+    +lm_head: nn.Linear
+}
+
+' DeepSeek-VL-Hybrid Components - DeepSeek-VL-Hybrid组件
+
+class DeepseekVLHybridConfig {
+    DeepSeek-VL-Hybrid配置类
+}
+
+class DeepseekVLHybridPreTrainedModel {
+    DeepSeek-VL-Hybrid预训练模型基类
+}
+
+class DeepseekVLHybridAligner {
+    DeepSeek-VL-Hybrid对齐器
+    双视觉流特征融合
+}
+
+class DeepseekVLHybridModel {
+    DeepSeek-VL-Hybrid高分辨率模型
+    +high_res_vision_model: AutoModel
+    +aligner: DeepseekVLHybridAligner
+}
+
+class DeepseekVLHybridForConditionalGeneration {
+    DeepSeek-VL-Hybrid条件生成模型
+    +model: DeepseekVLHybridModel
+    +lm_head: nn.Linear
+}
+
+' Correct Inheritance relationships - 正确的继承关系
+
+PretrainedConfig <|-- DeepseekV2Config
+PretrainedConfig <|-- DeepseekV3Config
+PretrainedConfig <|-- DeepseekVLConfig
+DeepseekVLConfig <|-- DeepseekVLHybridConfig
+
+PreTrainedModel <|-- DeepseekV2PreTrainedModel
+PreTrainedModel <|-- DeepseekV3PreTrainedModel
+PreTrainedModel <|-- JanusPreTrainedModel
+
+JanusPreTrainedModel <|-- DeepseekVLPreTrainedModel
+DeepseekVLPreTrainedModel <|-- DeepseekVLHybridPreTrainedModel
+
+DeepseekV2PreTrainedModel <|-- DeepseekV2Model
+DeepseekV3PreTrainedModel <|-- DeepseekV3Model
+JanusPreTrainedModel <|-- JanusModel
+JanusModel <|-- DeepseekVLModel
+DeepseekVLModel <|-- DeepseekVLHybridModel
+
+DeepseekV2PreTrainedModel <|-- DeepseekV2ForCausalLM
+DeepseekV3PreTrainedModel <|-- DeepseekV3ForCausalLM
+JanusPreTrainedModel <|-- JanusForConditionalGeneration
+JanusForConditionalGeneration <|-- DeepseekVLForConditionalGeneration
+DeepseekVLForConditionalGeneration <|-- DeepseekVLHybridForConditionalGeneration
+
+DeepseekV2ForCausalLM ..|> GenerationMixin
+DeepseekV3ForCausalLM ..|> GenerationMixin
+JanusForConditionalGeneration ..|> GenerationMixin
+DeepseekVLForConditionalGeneration ..|> GenerationMixin
+DeepseekVLHybridForConditionalGeneration ..|> GenerationMixin
+
+' Composition relationships - 组合关系
+
+DeepseekV2ForCausalLM *-- DeepseekV2Model : model
+DeepseekV3ForCausalLM *-- DeepseekV3Model : model
+JanusForConditionalGeneration *-- JanusModel : model
+DeepseekVLForConditionalGeneration *-- DeepseekVLModel : model
+DeepseekVLHybridForConditionalGeneration *-- DeepseekVLHybridModel : model
+
+DeepseekV2Model *-- DeepseekV2DecoderLayer : layers
+DeepseekV3Model *-- DeepseekV3DecoderLayer : layers
+
+DeepseekV2DecoderLayer *-- DeepseekV2Attention : self_attn
+DeepseekV2DecoderLayer *-- DeepseekV2MoE : mlp
+DeepseekV3DecoderLayer *-- DeepseekV3Attention : self_attn
+
+' 条件组合关系 - DeepSeek-V3 DecoderLayer的MLP可能是MLP或MoE
+DeepseekV3DecoderLayer *-- DeepseekV3MLP : mlp (浅层)
+DeepseekV3DecoderLayer *-- DeepseekV3MoE : mlp (深层)
+
+' MoE内部结构 - DeepSeek-V3 MoE的内部组件
+DeepseekV3MoE *-- "nn.ModuleList[DeepseekV3MLP]" : experts (256个)
+DeepseekV3MoE *-- DeepseekV3TopkRouter : gate
+DeepseekV3MoE *-- DeepseekV3MLP : shared_experts (2个)
+
+' MoE内部结构 - DeepSeek-V2 MoE的内部组件  
+DeepseekV2MoE *-- "nn.ModuleList[DeepseekV2MLP]" : experts
+DeepseekV2MoE *-- DeepseekV2MoEGate : gate
+DeepseekV2MoE *-- DeepseekV2MLP : shared_experts
+
+DeepseekVLModel *-- DeepseekVLAligner : aligner
+DeepseekVLHybridModel *-- DeepseekVLHybridAligner : aligner
+
+' All ForCausalLM/ForConditionalGeneration classes have lm_head
+DeepseekV2ForCausalLM *-- "nn.Linear" : lm_head
+DeepseekV3ForCausalLM *-- "nn.Linear" : lm_head
+JanusForConditionalGeneration *-- "nn.Linear" : lm_head
+DeepseekVLForConditionalGeneration *-- "nn.Linear" : lm_head
+DeepseekVLHybridForConditionalGeneration *-- "nn.Linear" : lm_head
+
+' Notes
+
+note as correction_note
+    **完整成员变量和方法补充：**
+    
+    - **DeepseekV3MLP：**
+      - 属性：config, hidden_size, intermediate_size, gate_proj, up_proj, down_proj, act_fn
+      - 方法：__init__(config, hidden_size=None, intermediate_size=None), forward(x)
+    
+    - **DeepseekV3TopkRouter：**
+      - 属性：路由参数 + weight矩阵 + 负载均衡偏置
+      - 方法：__init__(config), get_topk_indices(scores), forward(hidden_states)
+    
+    - **DeepseekV3MoE：**
+      - 属性：config, experts, gate, shared_experts
+      - 方法：__init__(config), moe(hidden_states, topk_indices, topk_weights), forward(hidden_states)
+    
+    - 使用-- 属性 --和-- 方法 --分组，提高可读性
+end note
+
+@enduml

@@ -1,0 +1,255 @@
+@startuml DeepSeek-V3 SGLang Class Diagram
+
+enum AttnForwardMethod {
+    MHA
+    MHA_CHUNKED_KV
+    MHA_ONE_SHOT
+    MLA
+    MLA_FUSED_ROPE
+    MLA_FUSED_ROPE_CPU
+    NPU_MLA_SPARSE
+}
+
+class AttentionBackendRegistry {
+    +register_attention_backends()
+    +get_attention_backends()
+}
+
+class DeepseekV2MLP {
+    -gate_up_proj: MergedColumnParallelLinear
+    -down_proj: RowParallelLinear
+    -act_fn: SiluAndMul
+    
+    +forward(x)
+}
+
+class MoEGate {
+    -gate: ReplicatedLinear
+    -shared_gate: ReplicatedLinear
+    
+    +forward(hidden_states)
+}
+
+class DeepseekV2MoE {
+    -gate: MoEGate
+    -experts: nn.ModuleList
+    -shared_experts: DeepseekV2MLP
+    -top_k: int
+    -n_routed_experts: int
+    
+    +forward(hidden_states)
+    +pack_params()
+}
+
+class DeepseekV2AttentionMLA {
+    -q_lora_rank: int
+    -kv_lora_rank: int
+    -qk_nope_head_dim: int
+    -qk_rope_head_dim: int
+    -v_head_dim: int
+    
+    -fused_qkv_a_proj_with_mqa: ReplicatedLinear
+    -q_b_proj: ColumnParallelLinear
+    -kv_b_proj: ColumnParallelLinear
+    -o_proj: RowParallelLinear
+    
+    -attn_mqa: RadixAttention
+    -attn_mha: RadixAttention
+    -rotary_emb: RotaryEmbedding
+    
+    +forward(positions, hidden_states, forward_batch)
+    +forward_prepare(...)
+    +forward_core(...)
+}
+
+class DeepseekV2DecoderLayer {
+    -self_attn: DeepseekV2AttentionMLA
+    -mlp: DeepseekV2MLP | DeepseekV2MoE
+    -input_layernorm: RMSNorm
+    -post_attention_layernorm: RMSNorm
+    
+    +forward(positions, hidden_states, forward_batch, residual)
+}
+
+class DeepseekV2Model {
+    -embed_tokens: VocabParallelEmbedding
+    -layers: nn.ModuleList[DeepseekV2DecoderLayer]
+    -norm: RMSNorm
+    
+    +forward(input_ids, positions, forward_batch, input_embeds)
+}
+
+class DeepseekV2ForCausalLM {
+    -config: PretrainedConfig
+    -model: DeepseekV2Model
+    -lm_head: ParallelLMHead
+    -logits_processor: LogitsProcessor
+    
+    +forward(input_ids, positions, forward_batch, input_embeds)
+    +get_input_embeddings()
+    +load_weights(weights)
+}
+
+class DeepseekV3ForCausalLM {
+}
+
+class DeepseekV32ForCausalLM {
+}
+
+' 继承关系
+DeepseekV3ForCausalLM --|> DeepseekV2ForCausalLM
+DeepseekV32ForCausalLM --|> DeepseekV2ForCausalLM
+
+' 组合关系
+DeepseekV2ForCausalLM *-- DeepseekV2Model
+DeepseekV2Model *-- "n" DeepseekV2DecoderLayer
+DeepseekV2DecoderLayer *-- DeepseekV2AttentionMLA
+DeepseekV2DecoderLayer *-- "1" DeepseekV2MLP : "或"
+DeepseekV2DecoderLayer *-- "1" DeepseekV2MoE : "或"
+DeepseekV2MoE *-- MoEGate
+DeepseekV2MoE *-- "n" DeepseekV2MLP : experts
+DeepseekV2MoE *-- "1" DeepseekV2MLP : shared_experts
+
+' 依赖关系
+DeepseekV2AttentionMLA ..> AttnForwardMethod
+DeepseekV2AttentionMLA ..> AttentionBackendRegistry
+DeepseekV2MoE ..> MoEGate
+
+' 关联关系
+DeepseekV2DecoderLayer --> AttnForwardMethod : uses
+
+note right of DeepseekV2AttentionMLA : MLA (Multi-Head Latent Attention)\n核心创新：使用LoRA-style降维投影\n大幅减少KV缓存大小
+
+note right of DeepseekV2MoE : 支持路由专家 + 共享专家\n专家并行优化
+
+note right of DeepseekV3ForCausalLM : DeepSeek-V3 专用配置
+note right of DeepseekV32ForCausalLM : DeepSeek-V3.2 专用配置
+
+@enduml@startuml DeepSeek-V3 SGLang Class Diagram
+
+enum AttnForwardMethod {
+    MHA
+    MHA_CHUNKED_KV
+    MHA_ONE_SHOT
+    MLA
+    MLA_FUSED_ROPE
+    MLA_FUSED_ROPE_CPU
+    NPU_MLA_SPARSE
+}
+
+class AttentionBackendRegistry {
+    +register_attention_backends()
+    +get_attention_backends()
+}
+
+class DeepseekV2MLP {
+    -gate_up_proj: MergedColumnParallelLinear
+    -down_proj: RowParallelLinear
+    -act_fn: SiluAndMul
+    
+    +forward(x)
+}
+
+class MoEGate {
+    -gate: ReplicatedLinear
+    -shared_gate: ReplicatedLinear
+    
+    +forward(hidden_states)
+}
+
+class DeepseekV2MoE {
+    -gate: MoEGate
+    -experts: nn.ModuleList
+    -shared_experts: DeepseekV2MLP
+    -top_k: int
+    -n_routed_experts: int
+    
+    +forward(hidden_states)
+    +pack_params()
+}
+
+class DeepseekV2AttentionMLA {
+    -q_lora_rank: int
+    -kv_lora_rank: int
+    -qk_nope_head_dim: int
+    -qk_rope_head_dim: int
+    -v_head_dim: int
+    
+    -fused_qkv_a_proj_with_mqa: ReplicatedLinear
+    -q_b_proj: ColumnParallelLinear
+    -kv_b_proj: ColumnParallelLinear
+    -o_proj: RowParallelLinear
+    
+    -attn_mqa: RadixAttention
+    -attn_mha: RadixAttention
+    -rotary_emb: RotaryEmbedding
+    
+    +forward(positions, hidden_states, forward_batch)
+    +forward_prepare(...)
+    +forward_core(...)
+}
+
+class DeepseekV2DecoderLayer {
+    -self_attn: DeepseekV2AttentionMLA
+    -mlp: DeepseekV2MLP | DeepseekV2MoE
+    -input_layernorm: RMSNorm
+    -post_attention_layernorm: RMSNorm
+    
+    +forward(positions, hidden_states, forward_batch, residual)
+}
+
+class DeepseekV2Model {
+    -embed_tokens: VocabParallelEmbedding
+    -layers: nn.ModuleList[DeepseekV2DecoderLayer]
+    -norm: RMSNorm
+    
+    +forward(input_ids, positions, forward_batch, input_embeds)
+}
+
+class DeepseekV2ForCausalLM {
+    -config: PretrainedConfig
+    -model: DeepseekV2Model
+    -lm_head: ParallelLMHead
+    -logits_processor: LogitsProcessor
+    
+    +forward(input_ids, positions, forward_batch, input_embeds)
+    +get_input_embeddings()
+    +load_weights(weights)
+}
+
+class DeepseekV3ForCausalLM {
+}
+
+class DeepseekV32ForCausalLM {
+}
+
+' 继承关系
+DeepseekV3ForCausalLM --|> DeepseekV2ForCausalLM
+DeepseekV32ForCausalLM --|> DeepseekV2ForCausalLM
+
+' 组合关系
+DeepseekV2ForCausalLM *-- DeepseekV2Model
+DeepseekV2Model *-- "n" DeepseekV2DecoderLayer
+DeepseekV2DecoderLayer *-- DeepseekV2AttentionMLA
+DeepseekV2DecoderLayer *-- "1" DeepseekV2MLP : "或"
+DeepseekV2DecoderLayer *-- "1" DeepseekV2MoE : "或"
+DeepseekV2MoE *-- MoEGate
+DeepseekV2MoE *-- "n" DeepseekV2MLP : experts
+DeepseekV2MoE *-- "1" DeepseekV2MLP : shared_experts
+
+' 依赖关系
+DeepseekV2AttentionMLA ..> AttnForwardMethod
+DeepseekV2AttentionMLA ..> AttentionBackendRegistry
+DeepseekV2MoE ..> MoEGate
+
+' 关联关系
+DeepseekV2DecoderLayer --> AttnForwardMethod : uses
+
+note right of DeepseekV2AttentionMLA : MLA (Multi-Head Latent Attention)\n核心创新：使用LoRA-style降维投影\n大幅减少KV缓存大小
+
+note right of DeepseekV2MoE : 支持路由专家 + 共享专家\n专家并行优化
+
+note right of DeepseekV3ForCausalLM : DeepSeek-V3 专用配置
+note right of DeepseekV32ForCausalLM : DeepSeek-V3.2 专用配置
+
+@enduml

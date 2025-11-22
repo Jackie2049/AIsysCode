@@ -1,0 +1,111 @@
+@startmindmap
+skinparam backgroundColor #FFFFFF
+skinparam defaultFontSize 14
+skinparam defaultFontName "Microsoft YaHei"
+
+* Qwen开源大模型家族演进
+** 核心架构特点
+*** Decoder-Only架构（自回归生成）
+** 图例说明
+*** 星号(*)标记：在Qwen家族中首次引入的技术
+** 【第一代】Qwen系列 (2023年)
+*** Qwen (2023年8月)
+**** 稠密模型
+***** Qwen-7B
+***** Qwen-14B
+***** Qwen-72B
+**** 网络架构：Decoder-Only Transformer + MHA + RoPE
+**** 训推技术：多语言预训练 + 自回归生成
+**** 数据集规模：~570GB多语言数据
+**** 首次开源
+*** Qwen1.5 (2023年12月)
+**** 稠密模型
+***** Qwen1.5-7B
+***** Qwen1.5-14B
+***** Qwen1.5-72B
+***** Qwen1.5-110B
+**** 网络架构：Decoder-Only Transformer + MHA + RoPE
+**** 训推技术：优化训练流程 + 数据增强 + 超参数调优
+**** 数据集规模：~570GB+ 优化版多语言数据
+**** 性能优化
+**** 稳定性提升
+**** 在Qwen基础上改进
+** 【第二代】Qwen2系列 (2024年)
+*** Qwen2 (2024年3月)
+**** 稠密模型
+***** Qwen2-0.5B
+***** Qwen2-1.5B
+***** Qwen2-7B
+***** Qwen2-72B
+**** 稀疏模型
+***** Qwen2-57B-A14B
+**** 网络架构：Decoder-Only Transformer + GQA* + RoPE + MoE*
+**** 训推技术：混合专家训练 + 路由优化 + 负载均衡
+**** 数据集规模：~1TB+ 多模态预训练数据
+*** Qwen2.5 (2024年10月)
+**** 稠密模型
+***** Qwen2.5-0.5B
+***** Qwen2.5-1.5B
+***** Qwen2.5-3B
+***** Qwen2.5-7B
+***** Qwen2.5-14B
+***** Qwen2.5-32B
+**** 网络架构：Decoder-Only Transformer + GQA + RoPE
+**** 训推技术：自我改进训练 + 强化学习 + 数学reasoning优化
+**** 数据集规模：~2TB+ 高质量代码和数学数据
+**** 性能大幅提升
+**** 超越Llama3.1
+**** 编程能力突出
+**** 数学能力优秀
+** 【第三代】Qwen3系列 (2025年)
+*** Qwen3 (2025年4月)
+**** 稠密模型
+***** Qwen3-0.6B
+***** Qwen3-1.7B
+***** Qwen3-4B
+***** Qwen3-8B
+***** Qwen3-14B
+***** Qwen3-32B
+**** 稀疏模型
+***** Qwen3-30B-A3B
+***** Qwen3-235B-A22B
+**** 网络架构：Decoder-Only Transformer + Thinking Mode* + MoE
+**** 训推技术：动态reasoning切换 + 思考预算机制 + 混合reasoning
+**** 数据集规模：~5TB+ 多模态大规模数据
+**** Apache 2.0协议开源
+*** Qwen3-Max (2025年9月)
+**** 开源模型
+***** 参数规模待定
+**** 网络架构：Qwen3增强版 + 深度reasoning优化
+**** 训推技术：reasoning能力专项优化 + 性能调优
+**** 数据集规模：基于Qwen3训练数据增强
+**** reasoning能力增强
+**** 性能进一步优化
+*** Qwen3-Next (2025年9月)
+**** 开源模型
+***** Qwen3-Next-80B-A3B
+**** 网络架构：Hybrid Attention* + Gated DeltaNet* + MoE
+**** 训推技术：新架构训练优化 + 上下文扩展 + 速度优化
+**** 数据集规模：支持极长上下文的超大规模数据
+**** 新架构设计
+**** 更长上下文支持
+**** inference速度提升
+**** 效率优化
+*** Qwen3-Omni (2025年9月)
+**** 开源模型
+***** Qwen3-Omni-7B
+***** Qwen3-Omni-30B-A3B
+**** 网络架构：Thinker-Talker MoE* + 多模态融合*
+**** 训推技术：多模态对齐训练 + 实时生成优化
+**** 数据集规模：多模态大规模数据集（文本+图像+音频+视频）
+**** 多模态支持
+***** 文本输入
+***** 图像输入
+***** 音频输入
+***** 视频输入
+**** 实时生成能力
+***** 文本输出
+***** 语音输出
+@endmindmap
+
+
