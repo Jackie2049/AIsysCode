@@ -1,0 +1,243 @@
+@startuml
+allow_mixing
+skinparam packageStyle rectangle
+
+package "Qwen (@Qwen)" {
+    class QWenPreTrainedModel {
+    }
+    class QWenModel {
+        +embed_tokens : Embedding
+        +drop : Dropout
+        +rotary_emb : RotaryEmbedding
+        +h : ModuleList<QWenBlock>
+        +ln_f : RMSNorm
+    }
+    
+    class QWenBlock {
+        +ln_1 : RMSNorm
+        +attn : QWenAttention
+        +ln_2 : RMSNorm
+        +mlp : QWenMLP
+    }
+    class RMSNorm {
+        +weight : Parameter
+        +eps : float
+    }
+    class QWenAttention {
+        +c_attn : Linear (bias=True)
+        +c_proj : Linear (bias=not no_bias)
+        +attn_dropout : Dropout
+        +core_attention_flash : FlashSelfAttention
+    }
+    class QWenMLP {
+        +w1 : Linear (for SwiGLU)
+        +w2 : Linear (for SwiGLU)
+        +c_proj : Linear
+    }
+    class QWenLMHeadModel {
+        +transformer : QWenModel
+        +lm_head : Linear
+    }
+    
+    QWenLMHeadModel --|> QWenPreTrainedModel
+    QWenModel --|> QWenPreTrainedModel
+    QWenModel *-- QWenBlock
+    QWenBlock *-- QWenAttention
+    QWenBlock *-- QWenMLP
+    QWenBlock *-- RMSNorm
+    QWenLMHeadModel *-- QWenModel
+}
+
+package "Qwen1.5 & Qwen2 & Qwen2.5 (@qwen2)" {
+    class Qwen2PreTrainedModel {
+    }
+    class Qwen2Model {
+        +embed_tokens : Embedding
+        +layers : ModuleList<Qwen2DecoderLayer>
+        +norm : Qwen2RMSNorm
+        +rotary_emb : Qwen2RotaryEmbedding
+    }
+    class Qwen2DecoderLayer {
+        +self_attn : Qwen2Attention
+        +mlp : Qwen2MLP
+        +input_layernorm : Qwen2RMSNorm
+        +post_attention_layernorm : Qwen2RMSNorm
+    }
+    class Qwen2RMSNorm {
+        +weight : Parameter
+        +variance_epsilon : float
+    }
+    class Qwen2Attention {
+        +q_proj : Linear (bias=True)
+        +k_proj : Linear (bias=True)
+        +v_proj : Linear (bias=True)
+        +o_proj : Linear (bias=False)
+        #eager_attention_forward() : void (Handles GQA/repeat_kv)
+    }
+    class Qwen2MLP {
+        +gate_proj : Linear (for SwiGLU)
+        +up_proj : Linear
+        +down_proj : Linear
+    }
+    class Qwen2ForCausalLM {
+        +model : Qwen2Model
+        +lm_head : Linear
+    }
+
+    Qwen2ForCausalLM --|> Qwen2PreTrainedModel
+    Qwen2Model --|> Qwen2PreTrainedModel
+    Qwen2Model *-- Qwen2DecoderLayer
+    Qwen2DecoderLayer *-- Qwen2Attention
+    Qwen2DecoderLayer *-- Qwen2MLP
+    Qwen2DecoderLayer *-- Qwen2RMSNorm
+    Qwen2ForCausalLM *-- Qwen2Model
+}
+
+package "Qwen1.5-MoE Qwen2-MoE & Qwen2.5-MoE (@qwen2_moe)" {
+    class Qwen2MoePreTrainedModel {
+    }
+    class Qwen2MoeModel {
+        +embed_tokens : Embedding
+        +layers : ModuleList<Qwen2MoeDecoderLayer>
+        +norm : Qwen2MoeRMSNorm
+        +rotary_emb : Qwen2MoeRotaryEmbedding
+    }
+    class Qwen2MoeDecoderLayer {
+        +self_attn : Qwen2MoeAttention
+        +mlp : Qwen2MoeSparseMoeBlock | Qwen2MoeMLP
+        +input_layernorm : Qwen2MoeRMSNorm
+        +post_attention_layernorm : Qwen2MoeRMSNorm
+    }
+    class Qwen2MoeAttention {
+        +q_proj : Linear (bias=config.qkv_bias)
+        +k_proj : Linear (bias=config.qkv_bias)
+        +v_proj : Linear (bias=config.qkv_bias)
+        +o_proj : Linear (bias=False)
+        +rotary_emb : Qwen2MoeRotaryEmbedding
+        #eager_attention_forward() : void (Handles GQA/repeat_kv)
+    }
+    class Qwen2MoeRMSNorm {
+        +weight : Parameter
+        +variance_epsilon : float
+    }
+    class Qwen2MoeSparseMoeBlock {
+        +gate : Linear
+        +experts : ModuleList<Qwen2MoeMLP>
+        +shared_expert : Qwen2MoeMLP
+        +shared_expert_gate : Linear
+    }
+    class Qwen2MoeMLP {
+        +gate_proj : Linear (for SwiGLU)
+        +up_proj : Linear
+        +down_proj : Linear
+    }
+    class Qwen2MoeForCausalLM {
+        +model : Qwen2MoeModel
+        +lm_head : Linear
+    }
+
+    Qwen2MoeForCausalLM --|> Qwen2MoePreTrainedModel
+    Qwen2MoeModel --|> Qwen2MoePreTrainedModel
+    Qwen2MoeModel *-- Qwen2MoeDecoderLayer
+    Qwen2MoeDecoderLayer *-- Qwen2MoeAttention
+    Qwen2MoeDecoderLayer *-- Qwen2MoeSparseMoeBlock : "if dense layer"
+    Qwen2MoeDecoderLayer *-- Qwen2MoeMLP : "else"
+    Qwen2MoeDecoderLayer *-- Qwen2MoeRMSNorm
+    Qwen2MoeSparseMoeBlock *-- Qwen2MoeMLP
+    Qwen2MoeForCausalLM *-- Qwen2MoeModel
+}
+
+package "Qwen3 (@qwen3)" {
+    class Qwen3PreTrainedModel {
+    }
+    class Qwen3Model {
+        +embed_tokens : Embedding
+        +layers : ModuleList<Qwen3DecoderLayer>
+        +norm : Qwen3RMSNorm
+        +rotary_emb : Qwen3RotaryEmbedding
+    }
+    class Qwen3DecoderLayer {
+        +self_attn : Qwen3Attention
+        +mlp : Qwen3MLP
+        +input_layernorm : Qwen3RMSNorm
+        +post_attention_layernorm : Qwen3RMSNorm
+    }
+    class Qwen3Attention {
+        +q_proj : Linear (bias=config.attention_bias)
+        +k_proj : Linear (bias=config.attention_bias)
+        +v_proj : Linear (bias=config.attention_bias)
+        +o_proj : Linear (bias=config.attention_bias)
+        +q_norm : Qwen3RMSNorm
+        +k_norm : Qwen3RMSNorm
+        #eager_attention_forward() : void (Handles GQA/repeat_kv)
+    }
+    class Qwen3MLP {
+        +gate_proj : Linear (for SwiGLU)
+        +up_proj : Linear
+        +down_proj : Linear
+    }
+    class Qwen3ForCausalLM {
+        +model : Qwen3Model
+        +lm_head : Linear
+    }
+
+    Qwen3ForCausalLM --|> Qwen3PreTrainedModel
+    Qwen3Model --|> Qwen3PreTrainedModel
+    Qwen3Model *-- Qwen3DecoderLayer
+    Qwen3DecoderLayer *-- Qwen3Attention
+    Qwen3DecoderLayer *-- Qwen3MLP
+    Qwen3ForCausalLM *-- Qwen3Model
+    Qwen3Attention *-- Qwen3RMSNorm
+}
+
+package "Qwen3-MoE (@qwen3_moe)" {
+    class Qwen3MoePreTrainedModel {
+    }
+    class Qwen3MoeModel {
+        +embed_tokens : Embedding
+        +layers : ModuleList<Qwen3MoeDecoderLayer>
+        +norm : Qwen3MoeRMSNorm
+        +rotary_emb : Qwen3MoeRotaryEmbedding
+    }
+    class Qwen3MoeDecoderLayer {
+        +self_attn : Qwen3MoeAttention
+        +mlp : Qwen3MoeSparseMoeBlock | Qwen3MoeMLP
+        +input_layernorm : Qwen3MoeRMSNorm
+        +post_attention_layernorm : Qwen3MoeRMSNorm
+    }
+    class Qwen3MoeAttention {
+        +q_proj : Linear (bias=config.attention_bias)
+        +k_proj : Linear (bias=config.attention_bias)
+        +v_proj : Linear (bias=config.attention_bias)
+        +o_proj : Linear (bias=config.attention_bias)
+        +q_norm : Qwen3MoeRMSNorm
+        +k_norm : Qwen3MoeRMSNorm
+        #eager_attention_forward() : void (Handles GQA/repeat_kv)
+    }
+    class Qwen3MoeSparseMoeBlock {
+        +gate : Linear
+        +experts : ModuleList<Qwen3MoeMLP>
+    }
+    class Qwen3MoeMLP {
+        +gate_proj : Linear (for SwiGLU)
+        +up_proj : Linear
+        +down_proj : Linear
+    }
+    class Qwen3MoeForCausalLM {
+        +model : Qwen3MoeModel
+        +lm_head : Linear
+    }
+
+    Qwen3MoeForCausalLM --|> Qwen3MoePreTrainedModel
+    Qwen3MoeModel --|> Qwen3MoePreTrainedModel
+    Qwen3MoeModel *-- Qwen3MoeDecoderLayer
+    Qwen3MoeDecoderLayer *-- Qwen3MoeAttention
+    Qwen3MoeDecoderLayer *-- Qwen3MoeSparseMoeBlock : "if dense layer"
+    Qwen3MoeDecoderLayer *-- Qwen3MoeMLP : "else"
+    Qwen3MoeSparseMoeBlock *-- Qwen3MoeMLP
+    Qwen3MoeForCausalLM *-- Qwen3MoeModel
+    Qwen3MoeAttention *-- Qwen3MoeRMSNorm
+}
+
+@enduml
+

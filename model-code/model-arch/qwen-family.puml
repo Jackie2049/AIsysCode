@@ -61,14 +61,46 @@ skinparam defaultFontName "Microsoft YaHei"
 *** Qwen3 (2025年4月)
 **** 稠密模型
 ***** Qwen3-0.6B
+****** Layers: 28
+****** Heads (Q/KV): 16 / 8
+****** Tie Embedding: Yes
+****** Context Length: 32K
 ***** Qwen3-1.7B
+****** Layers: 28
+****** Heads (Q/KV): 16 / 8
+****** Tie Embedding: Yes
+****** Context Length: 32K
 ***** Qwen3-4B
+****** Layers: 36
+****** Heads (Q/KV): 32 / 8
+****** Tie Embedding: Yes
+****** Context Length: 128K
 ***** Qwen3-8B
+****** Layers: 36
+****** Heads (Q/KV): 32 / 8
+****** Tie Embedding: No
+****** Context Length: 128K
 ***** Qwen3-14B
+****** Layers: 40
+****** Heads (Q/KV): 40 / 8
+****** Tie Embedding: No
+****** Context Length: 128K
 ***** Qwen3-32B
+****** Layers: 64
+****** Heads (Q/KV): 64 / 8
+****** Tie Embedding: No
+****** Context Length: 128K
 **** 稀疏模型
 ***** Qwen3-30B-A3B
+****** Layers: 48
+****** Heads (Q/KV): 32 / 4
+****** Experts (Total/Activated): 128 / 8
+****** Context Length: 128K
 ***** Qwen3-235B-A22B
+****** Layers: 94
+****** Heads (Q/KV): 64 / 4
+****** Experts (Total/Activated): 128 / 8
+****** Context Length: 128K
 **** 网络架构：Decoder-Only Transformer + Thinking Mode* + MoE
 **** 训推技术：动态reasoning切换 + 思考预算机制 + 混合reasoning
 **** 数据集规模：~5TB+ 多模态大规模数据
