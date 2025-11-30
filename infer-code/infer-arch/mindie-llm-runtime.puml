@@ -1,0 +1,239 @@
+@startuml mindie-llm-runtime
+
+package "mindie_llm.runtime.model_executor" {
+    class ModelRunner {
+        + model_config: ModelConfig
+        + model: TransformersForCausalLM
+        + device: str
+        + mem_fraction_static: float
+        + graph_runner: CudaGraphRunner
+        + req_to_token_pool: ReqToTokenPool
+        + token_to_kv_pool: KVCache
+        + attn_backend: AttentionBackend
+        
+        + __init__(...)
+        + initialize(min_per_gpu_memory)
+        + load_model()
+        + init_memory_pool(...)
+        + init_attention_backend()
+        + init_device_graphs()
+        + forward(forward_batch)
+        + forward_decode(...)
+        + forward_extend(...)
+        + step()
+    }
+
+    class ModelRunnerCore {
+        + device: str
+        + model_config: ModelConfig
+        + page_size: int
+        + dtype: torch.dtype
+    }
+
+    class CudaGraphRunner {
+        + model: nn.Module
+        + graphs: Dict[int, torch.cuda.CUDAGraph]
+        + capture_bs: List[int]
+        + replay(forward_batch)
+        + capture()
+    }
+    
+    class NPUGraphRunner {
+        + _create_device_graph()
+        + _capture_graph(...)
+        + replay(...)
+    }
+
+    class ForwardBatch {
+        + forward_mode: ForwardMode
+        + batch_size: int
+        + input_ids: Tensor
+        + req_pool_indices: Tensor
+        + seq_lens: Tensor
+        + out_cache_loc: Tensor
+        + block_tables: Tensor
+        + attn_backend: AttentionBackend
+        + sampling_info: SamplingBatchInfo
+        + req_to_token_pool: ReqToTokenPool
+        + token_to_kv_pool: KVCache
+        + init_new(...)
+    }
+
+    enum ForwardMode {
+        EXTEND
+        DECODE
+        IDLE
+        SPLIT_PREFILL
+        ...
+    }
+}
+
+package "mindie_llm.runtime.configs" {
+    class ModelConfig {
+        + model_path: str
+        + hf_config: PretrainedConfig
+        + context_len: int
+        + head_dim: int
+        + num_attention_heads: int
+        + num_hidden_layers: int
+        + attention_arch: AttentionArch
+        + from_server_args(...)
+    }
+}
+
+package "mindie_llm.runtime.models" {
+    class TransformersForCausalLM {
+        + config: PretrainedConfig
+        + model: PreTrainedModel
+        + lm_head: ParallelLMHead
+        + attention_instances: List[RadixAttention]
+        + forward(...)
+        + load_weights(...)
+        + tensor_parallel(tp_size)
+    }
+
+    class WeightLoader {
+        + load_weights_from_path(...)
+        + load_weight_in_local_rank(...)
+    }
+}
+
+package "mindie_llm.runtime.layers" {
+    class ForwardMetadata {
+        - block_tables: Optional[torch.Tensor]
+        - extend_seq_lens_cpu_int: Optional[torch.Tensor]
+        - seq_lens_cpu_int: Optional[torch.Tensor]
+        - seq_lens_cpu_list: Optional[List[int]]
+    }
+
+    class TorchNativeAttnBackend {
+        + forward(...)
+        + __init__(model_runner_core)
+    }
+
+    abstract class AttentionBackend {
+        + init_forward_metadata(forward_batch)
+        + init_cuda_graph_state(...)
+        + forward(q, k, v, layer, forward_batch, ...)
+        + forward_decode(...)
+        + forward_extend(...)
+    }
+
+    class AscendAttnBackend {
+        - forward_metadata: ForwardMetadata
+        - device: str
+        - page_size: int
+        - use_mla: bool
+        - kv_lora_rank: int
+        - qk_rope_head_dim: int
+        - native_attn: TorchNativeAttnBackend
+        - graph_metadata: Dict
+        - max_context_len: int
+        - graph_mode: bool
+        - use_fia: bool
+        - fia_mask: torch.Tensor
+
+        + forward_extend(...)
+        + forward_decode(...)
+        + init_forward_metadata(...)
+        + __init__(model_runner_core)
+    }
+
+    class RadixAttention {
+        + forward(...)
+    }
+}
+
+package "mindie_llm.runtime.kv_cache" {
+    abstract class KVCache {
+        + size: int
+        + page_size: int
+        + dtype: torch.dtype
+        + get_key_buffer(layer_id)
+        + get_value_buffer(layer_id)
+        + set_kv_buffer(...)
+    }
+
+    class MHATokenToKVPool {
+    }
+
+    class AscendTokenToKVPool {
+        + kv_buffer: Tensor
+        + set_kv_buffer(...)
+    }
+    
+    class ReqToTokenPool {
+        + req_to_token: Tensor
+        + free_slots: List[int]
+        + alloc(need_size)
+        + free(free_index)
+        + write(indices, values)
+    }
+}
+
+package "mindie_llm.tests.runtime" {
+    class LlmRuntimeTest {
+        + get_args()
+        + setUpClass()
+    }
+
+    class ModelFromTransformersTest {
+        - tokenizer: AutoTokenizer
+        - weight_loader: WeightLoader
+        - token_to_kv_pool: AscendTokenToKVPool
+        - model_runner_core: ModelRunnerCore
+        - attn_backend: AscendAttnBackend
+        - npu_graph_runner: NPUGraphRunner
+
+        + test_TransformersForCausalLM_forward() 测试入口
+        + init_distributed_and_do_infernece(...)
+        + do_inference_in_local_rank(...)
+        + init_distributed(...)
+        + init_model(...)
+        + init_backend(...)
+    }
+
+    class batch_utils {
+        + construct_prefill_forward_batch(...)
+        + construct_decode_forward_batch(...)
+    }
+}
+
+ModelRunner *-- ModelConfig
+ModelRunner *-- TransformersForCausalLM : manages
+ModelRunner *-- CudaGraphRunner : uses
+ModelRunner *-- AttentionBackend : uses
+ModelRunner ..> ForwardBatch : creates/processes
+ModelRunner *-- ReqToTokenPool
+ModelRunner *-- KVCache
+
+CudaGraphRunner <|-- NPUGraphRunner
+CudaGraphRunner ..> ForwardBatch : replays
+
+TransformersForCausalLM *-- RadixAttention : contains
+
+AttentionBackend <|-- AscendAttnBackend
+AscendAttnBackend ..> ModelRunnerCore : uses for init
+
+ForwardBatch --> ForwardMode
+ForwardBatch --> AttentionBackend
+ForwardBatch --> KVCache
+
+RadixAttention ..> AttentionBackend : delegates to
+
+AscendAttnBackend *-- ForwardMetadata : forward_metadata
+
+KVCache <|-- MHATokenToKVPool
+MHATokenToKVPool <|-- AscendTokenToKVPool
+
+ModelFromTransformersTest --|> LlmRuntimeTest
+ModelFromTransformersTest ..> ModelRunnerCore : model_runner_core
+ModelFromTransformersTest ..> AscendAttnBackend : attn_backend
+ModelFromTransformersTest ..> AscendTokenToKVPool : token_to_kv_pool
+ModelFromTransformersTest ..> NPUGraphRunner : npu_graph_runner
+ModelFromTransformersTest ..> TransformersForCausalLM : tests
+ModelFromTransformersTest ..> WeightLoader : uses
+ModelFromTransformersTest ..> ForwardBatch : creates via batch_utils
+ModelFromTransformersTest ..> batch_utils : uses
+
+@enduml

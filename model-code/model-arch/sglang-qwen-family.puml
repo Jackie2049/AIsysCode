@@ -1,0 +1,301 @@
+@startuml sglang-qwen-family
+
+' Style configuration
+skinparam classAttributeIconSize 0
+skinparam packageStyle rectangle
+skinparam linetype ortho
+
+title SGLang Qwen Family Model Architecture (Text & MoE)
+
+' Common Components
+package "Common SRT Layers (Parallelism & Optimization)" {
+    class RadixAttention {
+        + forward()
+    }
+    class FusedMoE {
+        + forward()
+    }
+    
+    ' Parallel Linear Layers
+    abstract class "ParallelLinear"
+    
+    class ColumnParallelLinear {
+        + weight: Tensor [out_features/tp, in_features]
+        + forward()
+    }
+    class RowParallelLinear {
+        + weight: Tensor [out_features, in_features/tp]
+        + forward()
+    }
+    class MergedColumnParallelLinear {
+        + weight: Tensor [sum(out_features)/tp, in_features]
+        + forward()
+    }
+    class QKVParallelLinear {
+        + weight: Tensor [sum(heads)*head_dim/tp, in_features]
+        + forward()
+    }
+    class ReplicatedLinear {
+        + weight: Tensor [out_features, in_features]
+        + forward()
+    }
+    
+    ColumnParallelLinear --|> ParallelLinear
+    RowParallelLinear --|> ParallelLinear
+    MergedColumnParallelLinear --|> ColumnParallelLinear
+    QKVParallelLinear --|> ColumnParallelLinear
+}
+
+package "Qwen" {
+    class QWenLMHeadModel {
+        + transformer: QWenModel
+        + lm_head: ParallelLMHead
+    }
+    class QWenModel {
+        + wte: VocabParallelEmbedding
+        + h: ModuleList<QWenBlock>
+        + ln_f: RMSNorm
+    }
+    class QWenBlock {
+        + ln_1: RMSNorm
+        + attn: QWenAttention
+        + ln_2: RMSNorm
+        + mlp: QWenMLP
+    }
+    class QWenAttention {
+        + c_attn: QKVParallelLinear
+        + c_proj: RowParallelLinear
+        + rotary_emb: RotaryEmbedding
+        + attn: RadixAttention
+    }
+    class QWenMLP {
+        + gate_up_proj: MergedColumnParallelLinear
+        + c_proj: RowParallelLinear
+    }
+
+    QWenLMHeadModel *-- QWenModel
+    QWenModel *-- QWenBlock
+    QWenBlock *-- QWenAttention
+    QWenBlock *-- QWenMLP
+    
+    ' Layer Connections
+    QWenAttention *-- QKVParallelLinear : c_attn
+    QWenAttention *-- RowParallelLinear : c_proj
+    QWenMLP *-- MergedColumnParallelLinear : gate_up_proj
+    QWenMLP *-- RowParallelLinear : c_proj
+}
+
+package "Qwen2 / Qwen1.5 / Qwen2.5" {
+    package "Dense" as Qwen2Dense {
+        class Qwen2ForCausalLM {
+            + model: Qwen2Model
+            + lm_head: ParallelLMHead
+        }
+        class Qwen2Model {
+            + embed_tokens: VocabParallelEmbedding
+            + layers: ModuleList<Qwen2DecoderLayer>
+            + norm: RMSNorm
+        }
+        class Qwen2DecoderLayer {
+            + self_attn: Qwen2Attention
+            + mlp: Qwen2MLP
+            + input_layernorm: RMSNorm
+            + post_attention_layernorm: RMSNorm
+        }
+        class Qwen2Attention {
+            + qkv_proj: QKVParallelLinear
+            + o_proj: RowParallelLinear
+            + rotary_emb: RotaryEmbedding
+            + attn: RadixAttention
+        }
+        class Qwen2MLP {
+            + gate_up_proj: MergedColumnParallelLinear
+            + down_proj: RowParallelLinear
+        }
+
+        Qwen2ForCausalLM *-- Qwen2Model
+        Qwen2Model *-- Qwen2DecoderLayer
+        Qwen2DecoderLayer *-- Qwen2Attention
+        Qwen2DecoderLayer *-- Qwen2MLP
+        
+        ' Layer Connections
+        Qwen2Attention *-- QKVParallelLinear : qkv_proj
+        Qwen2Attention *-- RowParallelLinear : o_proj
+        Qwen2MLP *-- MergedColumnParallelLinear : gate_up_proj
+        Qwen2MLP *-- RowParallelLinear : down_proj
+    }
+
+    package "MoE" as Qwen2MoE {
+        class Qwen2MoeForCausalLM {
+            + model: Qwen2MoeModel
+            + lm_head: ParallelLMHead
+        }
+        class Qwen2MoeModel {
+            + embed_tokens: VocabParallelEmbedding
+            + layers: ModuleList<Qwen2MoeDecoderLayer>
+            + norm: RMSNorm
+        }
+        class Qwen2MoeDecoderLayer {
+            + self_attn: Qwen2MoeAttention
+            + mlp: Qwen2MoeSparseMoeBlock
+            + input_layernorm: RMSNorm
+            + post_attention_layernorm: RMSNorm
+        }
+        class Qwen2MoeAttention {
+            + qkv_proj: QKVParallelLinear
+            + o_proj: RowParallelLinear
+            + rotary_emb: RotaryEmbedding
+            + attn: RadixAttention
+        }
+        class Qwen2MoeSparseMoeBlock {
+            + gate: ReplicatedLinear
+            + experts: FusedMoE
+            + shared_expert: Qwen2MoeMLP
+            + shared_expert_gate: Linear
+        }
+        class Qwen2MoeMLP_Shared as "Qwen2MoeMLP" {
+            + gate_up_proj: MergedColumnParallelLinear
+            + down_proj: RowParallelLinear
+        }
+
+        Qwen2MoeForCausalLM *-- Qwen2MoeModel
+        Qwen2MoeModel *-- Qwen2MoeDecoderLayer
+        Qwen2MoeDecoderLayer *-- Qwen2MoeAttention
+        Qwen2MoeDecoderLayer *-- Qwen2MoeSparseMoeBlock
+        Qwen2MoeSparseMoeBlock *-- Qwen2MoeMLP_Shared : shared_expert
+        
+        ' Layer Connections
+        Qwen2MoeAttention *-- QKVParallelLinear : qkv_proj
+        Qwen2MoeAttention *-- RowParallelLinear : o_proj
+        Qwen2MoeSparseMoeBlock *-- ReplicatedLinear : gate
+        Qwen2MoeMLP_Shared *-- MergedColumnParallelLinear : gate_up_proj
+        Qwen2MoeMLP_Shared *-- RowParallelLinear : down_proj
+    }
+}
+
+package "Qwen3" {
+    package "Dense" as Qwen3Dense {
+        class Qwen3ForCausalLM {
+            + model: Qwen3Model
+            + lm_head: ParallelLMHead
+        }
+        class Qwen3Model {
+            + layers: ModuleList<Qwen3DecoderLayer>
+        }
+        class Qwen3DecoderLayer {
+            + self_attn: Qwen3Attention
+            + mlp: Qwen3MLP
+            + input_layernorm: RMSNorm
+            + post_attention_layernorm: RMSNorm
+            + layer_communicator: LayerCommunicator
+        }
+        class Qwen3Attention {
+            + qkv_proj: QKVParallelLinear
+            + o_proj: RowParallelLinear
+            + q_norm: RMSNorm
+            + k_norm: RMSNorm
+            + attn: RadixAttention
+        }
+        class Qwen3MLP as "Qwen2MLP" {
+            (Alias of Qwen2MLP)
+        }
+
+        Qwen3ForCausalLM *-- Qwen3Model
+        Qwen3Model --|> Qwen2Model : inherits
+        Qwen3Model *-- Qwen3DecoderLayer
+        Qwen3DecoderLayer *-- Qwen3Attention
+        Qwen3DecoderLayer *-- Qwen3MLP
+        
+        ' Layer Connections
+        Qwen3Attention *-- QKVParallelLinear : qkv_proj
+        Qwen3Attention *-- RowParallelLinear : o_proj
+    }
+
+    package "MoE" as Qwen3MoE {
+        class Qwen3MoeForCausalLM {
+            + model: Qwen3MoeModel
+            + lm_head: ParallelLMHead
+        }
+        class Qwen3MoeModel {
+            + layers: ModuleList<Qwen3MoeDecoderLayer>
+        }
+        class Qwen3MoeDecoderLayer {
+            + self_attn: Qwen3MoeAttention
+            + mlp: Qwen3MoeSparseMoeBlock
+            + input_layernorm: RMSNorm
+            + post_attention_layernorm: RMSNorm
+            + layer_communicator: LayerCommunicator
+        }
+        class Qwen3MoeAttention {
+            + qkv_proj: QKVParallelLinear
+            + o_proj: RowParallelLinear
+            + q_norm: RMSNorm
+            + k_norm: RMSNorm
+            + attn: RadixAttention
+        }
+        class Qwen3MoeSparseMoeBlock {
+            + gate: ReplicatedLinear
+            + experts: FusedMoE
+            + topk: TopK
+        }
+
+        Qwen3MoeForCausalLM *-- Qwen3MoeModel
+        Qwen3MoeModel --|> Qwen2MoeModel : inherits
+        Qwen3MoeModel *-- Qwen3MoeDecoderLayer
+        Qwen3MoeDecoderLayer *-- Qwen3MoeAttention
+        Qwen3MoeDecoderLayer *-- Qwen3MoeSparseMoeBlock
+        
+        ' Layer Connections
+        Qwen3MoeAttention *-- QKVParallelLinear : qkv_proj
+        Qwen3MoeAttention *-- RowParallelLinear : o_proj
+        Qwen3MoeSparseMoeBlock *-- ReplicatedLinear : gate
+    }
+
+    package "Next" as Qwen3Next {
+        class Qwen3NextForCausalLM {
+            + model: Qwen3NextModel
+            + lm_head: ParallelLMHead
+        }
+        class Qwen3NextModel {
+            + layers: ModuleList<HybridLayer>
+        }
+        class Qwen3HybridAttentionDecoderLayer {
+            + self_attn: RadixAttention
+            + mlp: Qwen2MoeSparseMoeBlock
+            + q_norm: GemmaRMSNorm
+            + k_norm: GemmaRMSNorm
+        }
+        class Qwen3HybridLinearDecoderLayer {
+            + linear_attn: Qwen3GatedDeltaNet
+            + mlp: Qwen2MoeSparseMoeBlock
+        }
+        class Qwen3GatedDeltaNet {
+            + conv1d: ColumnParallelLinear
+            + in_proj_qkvz: ColumnParallelLinear
+            + in_proj_ba: ColumnParallelLinear
+            + out_proj: RowParallelLinear
+        }
+
+        Qwen3NextForCausalLM *-- Qwen3NextModel
+        Qwen3NextModel *-- Qwen3HybridAttentionDecoderLayer
+        Qwen3NextModel *-- Qwen3HybridLinearDecoderLayer
+        Qwen3HybridLinearDecoderLayer *-- Qwen3GatedDeltaNet
+        
+        ' Layer Connections
+        Qwen3GatedDeltaNet *-- ColumnParallelLinear : conv1d, in_proj_qkvz, in_proj_ba
+        Qwen3GatedDeltaNet *-- RowParallelLinear : out_proj
+    }
+}
+
+' Core Component Links
+QWenAttention *-- RadixAttention
+Qwen2Attention *-- RadixAttention
+Qwen2MoeAttention *-- RadixAttention
+Qwen3Attention *-- RadixAttention
+Qwen3MoeAttention *-- RadixAttention
+Qwen3HybridAttentionDecoderLayer *-- RadixAttention
+
+Qwen2MoeSparseMoeBlock *-- FusedMoE
+Qwen3MoeSparseMoeBlock *-- FusedMoE
+
+@enduml
