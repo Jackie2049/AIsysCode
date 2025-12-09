@@ -1,395 +1,228 @@
-@startuml DeepSeek模型家族架构
+@startuml DeepSeek-V3 SGLang Class Diagram
 
-title DeepSeek开源大模型家族架构图
-
-' 基础架构层
-abstract class DeepSeekBase {
-    +vocab_size: int
-    +hidden_size: int
-    +num_hidden_layers: int
-    +num_attention_heads: int
-    +max_position_embeddings: int
-    
-    +embed_tokens: VocabParallelEmbedding
-    +layers: List[DecoderLayer]
-    +norm: RMSNorm
-    +lm_head: ParallelLMHead
+enum AttnForwardMethod {
+    MHA
+    MHA_CHUNKED_KV
+    MHA_ONE_SHOT
+    MLA
+    MLA_FUSED_ROPE
+    MLA_FUSED_ROPE_CPU
+    NPU_MLA_SPARSE
 }
 
-class DeepseekForCausalLM {
-    +embed_tokens: VocabParallelEmbedding
-    +layers: List[DeepseekDecoderLayer]
-    +norm: RMSNorm
-    +lm_head: ParallelLMHead
-}
-DeepSeekBase <|-- DeepseekForCausalLM
-
-' V2/V3系列核心架构
-class DeepseekV2Model {
-    +embed_tokens: VocabParallelEmbedding
-    +layers: List[DeepseekV2DecoderLayer]
-    +alt_stream: Stream
-    +pp_group: PPGroup
-
-    +get_input_embeddings(): Tensor
-    +forward(input_ids, positions, forward_batch, ...): Tensor
-}
-DeepseekV2Model *-- DeepseekV2DecoderLayer : layers
-
-class DeepseekV2ForCausalLM {
-    +model: DeepseekV2Model
-    +lm_head: ParallelLMHead
-    +logits_processor: LogitsProcessor
-    +tp_size: int
-    +pp_group: PPGroup
-
-    +get_input_embeddings(): Embedding
-    +get_output_embeddings(): Linear
-    +forward(input_ids, positions, forward_batch, ...): tuple
-}
-DeepSeekBase <|-- DeepseekV2Model
-DeepseekV2ForCausalLM --> DeepseekV2Model : model
-
-note right of DeepseekV2ForCausalLM : DeepseekV2ForCausalLM\n组合DeepseekV2Model\n+ lm_head用于生成\n\n设计模式：组合而非继承
-
-class DeepseekV3ForCausalLM {
-    ' 继承自V2，增强功能
-}
-DeepseekV2ForCausalLM <|-- DeepseekV3ForCausalLM
-
-class DeepseekV32ForCausalLM {
-    ' V3的变体版本
-}
-DeepseekV2ForCausalLM <|-- DeepseekV32ForCausalLM
-
-' 解码器层架构
-abstract class DecoderLayer {
-    +hidden_size: int
-    +self_attn: Attention
-    +mlp: MLP | MoE
-    +input_layernorm: RMSNorm
-    +post_attention_layernorm: RMSNorm
+class AttentionBackendRegistry {
+    +register_attention_backends()
+    +get_attention_backends()
 }
 
-class DeepseekDecoderLayer {
-    +self_attn: DeepseekAttention
-    +mlp: DeepseekMLP
-    +input_layernorm: RMSNorm
-    +post_attention_layernorm: RMSNorm
-}
-DecoderLayer <|-- DeepseekDecoderLayer
-DeepseekDecoderLayer *-- DeepseekAttention : self_attn
-DeepseekDecoderLayer *-- DeepseekMLP : mlp
-
-class DeepseekV2DecoderLayer {
-    +self_attn: DeepseekV2AttentionMLA
-    +input_layernorm: RMSNorm
-    +post_attention_layernorm: RMSNorm
-    +layer_communicator: LayerCommunicator
-    +is_layer_sparse: bool
-
-    +_is_layer_sparse(layer_id, is_nextn): bool
-    +forward(positions, hidden_states, forward_batch, ...): Tensor
-}
-DecoderLayer <|-- DeepseekV2DecoderLayer
-DeepseekV2DecoderLayer *-- DeepseekV2AttentionMLA : self_attn
-DeepseekV2DecoderLayer *-- "DeepseekV2MLP\nor\nDeepseekV2MoE" : mlp
-
-' 注意力机制
-abstract class Attention {
-    +hidden_size: int
-    +num_heads: int
-    +head_dim: int
-    +scaling: float
-    
-    +qkv_proj: Linear
-    +o_proj: Linear
-    +rotary_emb: RotaryEmbedding
+' 激活函数相关类
+class SiluAndMul {
+    +forward_native(x)
+    +forward_cuda(x)
+    +forward_cpu(x)
+    +forward_npu(x)
+    +forward_xpu(x)
+    SwiGLU激活：SiLU(x[:d]) * x[d:]
 }
 
-class DeepseekAttention {
-    +qkv_proj: QKVParallelLinear
-    +o_proj: RowParallelLinear
-}
-Attention <|-- DeepseekAttention
+class RMSNorm {
+    -weight: nn.Parameter
+    -variance_epsilon: float
+    -hidden_size: int
 
-class DeepseekV2AttentionMLA {
-    +qk_nope_head_dim: int
-    +qk_rope_head_dim: int
-    +v_head_dim: int
-    +q_lora_rank: int
-    +kv_lora_rank: int
-    
-    +fused_qkv_a_proj_with_mqa: ReplicatedLinear
-    +q_a_layernorm: RMSNorm
-    +q_b_proj: ColumnParallelLinear
-    +kv_a_proj_with_mqa: ReplicatedLinear
-    +kv_b_proj: ColumnParallelLinear
-    +o_proj: RowParallelLinear
-    +kv_a_layernorm: RMSNorm
-    
-    +use_nsa: bool
-    +indexer: Indexer
-}
-Attention <|-- DeepseekV2AttentionMLA
-
-' MLP/MoE层
-abstract class MLP {
-    +hidden_size: int
-    +intermediate_size: int
-    +gate_up_proj: Linear
-    +down_proj: Linear
-    +act_fn: Activation
+    +forward(x)
+    +forward_native(x)
+    +forward_cuda(x)
+    +forward_cpu(x)
+    +forward_npu(x)
+    RMS层归一化
 }
 
-class DeepseekMLP {
-    +gate_up_proj: MergedColumnParallelLinear
-    +down_proj: RowParallelLinear
-    +act_fn: SiluAndMul
+class GeluAndMul {
+    +forward(x)
+    GELU激活 + 乘法操作
 }
-MLP <|-- DeepseekMLP
+
+class NewGELU {
+    +forward(x)
+    新版GELU激活函数
+}
+
+class QuickGELU {
+    +forward(x)
+    快速GELU近似
+}
+
+class ReplicatedLinear {
+    +forward(x)
+    复制线性层，每个rank持有完整权重副本不进行TP切分
+}
+
+class ColumnParallelLinear {
+    +forward(x)
+    列并行线性层，TP列切
+}
+
+class RowParallelLinear {
+    +forward(x)
+    行并行线性层，TP行切
+}
+
+class MergedColumnParallelLinear {
+    +forward(x)
+    合并列并行线性层，多个权重一起进行TP列切并一次性进行GEMM
+}
+
+class LinearBase {
+    +forward(x)
+    并行线性层基类
+}
+
+class PPMissingLayer {
+    +forward(x)
+    Pipeline并行占位层，继承自Identity，非PP rank使用
+}
+
+' 线性层继承关系
+LinearBase <|-- ReplicatedLinear
+LinearBase <|-- ColumnParallelLinear
+LinearBase <|-- RowParallelLinear
+ColumnParallelLinear <|-- MergedColumnParallelLinear
 
 class DeepseekV2MLP {
-    +gate_up_proj: MergedColumnParallelLinear
-    +down_proj: RowParallelLinear
-    +act_fn: SiluAndMul
-    +tp_size: int
-}
-MLP <|-- DeepseekV2MLP
+    -gate_up_proj: MergedColumnParallelLinear
+    -down_proj: RowParallelLinear
+    -act_fn: SiluAndMul
 
-' MoE架构
-class TopK {
-    +topk_config: TopKConfig
-    +forward_npu(hidden_states, router_logits, ...): TopKOutput
-    +empty_topk_output(device): TopKOutput
+    +forward(x)
 }
 
-class TopKConfig {
-    +top_k: int
-    +use_grouped_topk: bool
-    +topk_group: int
-    +num_expert_group: int
-    +num_fused_shared_experts: int
-    +custom_routing_function: Callable
-    +quant_config: QuantizationConfig
-    +routed_scaling_factor: float
-    +output_format: TopKOutputFormat
-}
-
-class StandardTopKOutput {
-    +topk_weights: torch.Tensor
-    +topk_ids: torch.Tensor
-    +router_logits: torch.Tensor
-}
-
-class BaseDispatcher {
-    +dispatch(hidden_states, topk_output): DispatchOutput
-    +combine(combine_input): torch.Tensor
-}
-
-class StandardDispatcher(BaseDispatcher) {
-    +dispatch(hidden_states, topk_output): StandardDispatchOutput
-    +combine(combine_input): torch.Tensor
-}
-
-class CombineInput {
-    +expert_output: torch.Tensor
-    +expert_scales: torch.Tensor
-    +expert_mask: torch.Tensor
-}
-
-class DispatchOutput {
-    +expert_inputs: List[torch.Tensor]
-    +expert_scales: List[torch.Tensor]
-    +expert_mask: torch.Tensor
-}
-
-class FusedMoE {
-    +layer_id: int
-    +num_experts: int
-    +num_local_experts: int
-    +hidden_size: int
-    +intermediate_size_per_partition: int
-
-    +moe_runner_config: MoeRunnerConfig
-    +quant_method: FusedMoEMethodBase
-    +dispatcher: BaseDispatcher
-
-    +forward(hidden_states, topk_output): torch.Tensor
-    +run_moe_core(dispatch_output): CombineInput
-}
-
-class MoeRunnerConfig {
-    +num_experts: int
-    +num_local_experts: int
-    +hidden_size: int
-    +intermediate_size_per_partition: int
-    +layer_id: int
-    +top_k: int
-    +num_fused_shared_experts: int
-    +params_dtype: torch.dtype
-    +activation: str
-    +apply_router_weight_on_input: bool
-    +routed_scaling_factor: float
-    +is_gated: bool
-    +inplace: bool
-    +no_combine: bool
-}
-
-class MoE {
-    +num_experts: int
-    +top_k: int
-    +n_routed_experts: int
-    +n_shared_experts: int
-    +routed_scaling_factor: float
-
-    +gate: MoEGate
-    +experts: List[MLP]
-    +shared_experts: MLP
-    +topk: TopK
+class MoEGate {
+    -gate: ReplicatedLinear
+    -shared_gate: ReplicatedLinear
+    
+    +forward(hidden_states)
 }
 
 class DeepseekV2MoE {
-    +tp_size: int
-    +moe_ep_size: int
-    +routed_scaling_factor: float
-    +n_shared_experts: int
-    +num_fused_shared_experts: int
-    +config: PretrainedConfig
-    +layer_id: int
+    -gate: MoEGate
+    -experts: nn.ModuleList
+    -shared_experts: DeepseekV2MLP
+    -top_k: int
+    -n_routed_experts: int
     
-    +gate: MoEGate
-    +experts: FusedMoE
-    +topk: TopK
-    +shared_experts: DeepseekV2MLP
-
-    +forward(hidden_states, forward_batch, ...): torch.Tensor
-    +_forward_shared_experts(hidden_states, ...): torch.Tensor
-    +forward_normal(hidden_states, ...): torch.Tensor
-    +forward_deepep(hidden_states, forward_batch): torch.Tensor
-}
-MoE <|-- DeepseekV2MoE
-
-class MoEGate {
-    +weight: Parameter
-    +forward(hidden_states, gemm_output_zero_allocator, forward_batch): Tensor
+    +forward(hidden_states)
+    +pack_params()
 }
 
-' 视觉语言模型
-abstract class VisionLanguageModel {
-    +language_model: CausalLM
-    +vision_tower: VisionModel
-    +multi_modal_projector: Projector
-}
-
-class DeepseekVL2ForCausalLM {
-    +vision: VisionModel
-    +projector: DeepseekVL2MlpProjector
-    +language_model: DeepseekV2ForCausalLM | DeepseekForCausalLM
-    +image_newline: Parameter
-    +view_seperator: Parameter
-    +tile_tag: str
-    +global_view_pos: int
-}
-VisionLanguageModel <|-- DeepseekVL2ForCausalLM
-DeepseekVL2ForCausalLM *-- DeepseekV2ForCausalLM : language_model
-DeepseekVL2ForCausalLM *-- DeepseekForCausalLM : language_model
-
-class DeepseekVLV2ForCausalLM {
-    +model: DeepseekV2ForCausalLM | DeepseekV3ForCausalLM | DeepseekForCausalLM
-    +vision_tower: ViTDetModel
-    +multi_modal_projector: DeepseekVL2MlpProjector
-    +image_newline: Parameter
-    +view_seperator: Parameter
-    +tile_tag: str
-    +global_view_pos: int
-}
-VisionLanguageModel <|-- DeepseekVLV2ForCausalLM
-DeepseekVLV2ForCausalLM *-- DeepseekV2ForCausalLM : model
-DeepseekVLV2ForCausalLM *-- DeepseekV3ForCausalLM : model
-DeepseekVLV2ForCausalLM *-- DeepseekForCausalLM : model
-
-' 视觉投影器
-class DeepseekVL2MlpProjector {
-    +config: DeepseekVL2MlpProjectorConfig
-    +layers: ModuleList
-    +token_pooling_layer: ReplicatedLinear
+class DeepseekV2AttentionMLA {
+    -q_lora_rank: int
+    -kv_lora_rank: int
+    -qk_nope_head_dim: int
+    -qk_rope_head_dim: int
+    -v_head_dim: int
     
-    +projector_type: str
-    +depth: int
-    +mlp_ratio: float
-    +downsample_ratio: int
+    -fused_qkv_a_proj_with_mqa: ReplicatedLinear 将QKV各自的低秩投影合并为1次GEMM
+    -q_a_layernorm: RMSNorm
+    -q_b_proj: ColumnParallelLinear 将Q恢复到完整的头维度
+    -kv_b_proj: ColumnParallelLinear 将KV恢复到完整的头维度
+    -o_proj: RowParallelLinear 合并各个注意力头
+    
+    -attn_mqa: RadixAttention
+    -attn_mha: RadixAttention
+    -rotary_emb: RotaryEmbedding
+    
+    +forward(positions, hidden_states, forward_batch)
+    +forward_prepare(...)
+    +forward_core(...)
 }
 
-' 专项模型
-class DeepseekModelNextN {
-    +embed_tokens: VocabParallelEmbedding
-    +enorm: RMSNorm
-    +hnorm: RMSNorm
-    +eh_proj: Linear
-    +decoder: DeepseekV2DecoderLayer
-    +shared_head: Module
-}
-DeepSeekBase <|-- DeepseekModelNextN
-
-class DeepseekJanusProForCausalLM {
-    +language_model: LlamaForCausalLM
-    +vq_model: VQModel
-    +gen_vision_model: VisionModel
-    +gen_img_projection: Linear
-    +prepare_gen_img_projection: Linear
+class DeepseekV2DecoderLayer {
+    -self_attn: DeepseekV2AttentionMLA
+    -mlp: DeepseekV2MLP | DeepseekV2MoE
+    -input_layernorm: RMSNorm
+    -post_attention_layernorm: RMSNorm
+    
+    +forward(positions, hidden_states, forward_batch, residual)
 }
 
-class VQModel {
-    +encoder: Encoder
-    +decoder: Decoder
-    +quant_conv: Conv2d
-    +post_quant_conv: Conv2d
-    +codebook: Codebook
+class DeepseekV2Model {
+    -embed_tokens: VocabParallelEmbedding | PPMissingLayer
+    -layers: nn.ModuleList[DeepseekV2DecoderLayer]
+    -norm: RMSNorm | PPMissingLayer
+    
+    +forward(input_ids, positions, forward_batch, input_embeds)
 }
 
-' 组件关系
-DeepseekV2DecoderLayer --> DeepseekV2MLP : mlp (when dense)
-DeepseekV2DecoderLayer --> DeepseekV2MoE : mlp (when sparse)
+note right of DeepseekV2Model : PP策略：\n第一个rank: embed_tokens=VocabParallelEmbedding\n其他rank: embed_tokens=PPMissingLayer\n最后一个rank: norm=RMSNorm\n其他rank: norm=PPMissingLayer
 
-note right of DeepseekV2DecoderLayer : DeepseekV2DecoderLayer\n- 动态选择MLP/MoE\n- 支持稀疏层配置\n- MLA注意力机制\n- 层间通信优化
+class DeepseekV2ForCausalLM {
+    -config: PretrainedConfig
+    -model: DeepseekV2Model
+    -lm_head: ParallelLMHead | PPMissingLayer
+    -logits_processor: LogitsProcessor
+    
+    +forward(input_ids, positions, forward_batch, input_embeds)
+    +get_input_embeddings()
+    +load_weights(weights)
+}
 
-note right of DeepseekV2Model : DeepseekV2Model\n- 包含多个DecoderLayer\n- 通过make_layers创建\n- 支持流水线并行\n- 管理embed_tokens和norm
+note right of DeepseekV2ForCausalLM : PP策略：\n最后一个rank: lm_head=ParallelLMHead\n(或tie_word_embeddings时复用embed_tokens)\n其他rank: lm_head=PPMissingLayer
 
-DeepseekV2MoE *-- MoEGate : gate
-DeepseekV2MoE *-- TopK : topk
-DeepseekV2MoE *-- FusedMoE : experts
-DeepseekV2MoE *-- DeepseekV2MLP : shared_experts
+class DeepseekV3ForCausalLM {
+}
 
-TopK *-- TopKConfig : topk_config
-FusedMoE *-- MoeRunnerConfig : moe_runner_config
-FusedMoE *-- "FusedMoEMethodBase" : quant_method
-FusedMoE *-- "BaseDispatcher" : dispatcher
+class DeepseekV32ForCausalLM {
+}
 
-TopK ..> StandardTopKOutput : returns
+' 继承关系
+DeepseekV3ForCausalLM --|> DeepseekV2ForCausalLM
+DeepseekV32ForCausalLM --|> DeepseekV2ForCausalLM
 
-DeepseekVL2ForCausalLM *-- DeepseekVL2MlpProjector : multi_modal_projector
-DeepseekVLV2ForCausalLM *-- DeepseekVL2MlpProjector : multi_modal_projector
+' 组合关系
+DeepseekV2ForCausalLM *-- DeepseekV2Model
+DeepseekV2ForCausalLM *-- ParallelLMHead : lm_head (last rank)
+DeepseekV2ForCausalLM *-- PPMissingLayer : lm_head (non-last rank)
+DeepseekV2Model *-- VocabParallelEmbedding : embed_tokens (first rank)
+DeepseekV2Model *-- PPMissingLayer : embed_tokens (non-first rank)
+DeepseekV2Model *-- RMSNorm : norm (last rank)
+DeepseekV2Model *-- PPMissingLayer : norm (non-last rank)
+DeepseekV2Model *-- "n" DeepseekV2DecoderLayer
+DeepseekV2DecoderLayer *-- DeepseekV2AttentionMLA
+DeepseekV2AttentionMLA *-- ReplicatedLinear : qkv_a_proj
+DeepseekV2AttentionMLA *-- ColumnParallelLinear : q/kv_b_proj
+DeepseekV2AttentionMLA *-- RowParallelLinear : o_proj
+DeepseekV2DecoderLayer *-- "1" DeepseekV2MLP : "或"
+DeepseekV2MLP *-- MergedColumnParallelLinear : gate_up_proj
+DeepseekV2MLP *-- RowParallelLinear : down_proj
+DeepseekV2MLP *-- SiluAndMul : act_fn
+DeepseekV2DecoderLayer *-- "1" DeepseekV2MoE : "或"
+DeepseekV2MoE *-- MoEGate
+DeepseekV2MoE *-- "n" DeepseekV2MLP : experts
+DeepseekV2MoE *-- "1" DeepseekV2MLP : shared_experts
 
-DeepseekModelNextN *-- DeepseekV2DecoderLayer : decoder
+' 激活函数和归一化关系
+DeepseekV2AttentionMLA *-- RMSNorm : q_a_layernorm
+DeepseekV2DecoderLayer *-- RMSNorm : input_layernorm
+DeepseekV2DecoderLayer *-- RMSNorm : post_attention_layernorm
+DeepseekV2Model *-- RMSNorm : norm (last rank)
 
-' 架构特点说明
-note right of DeepseekV2AttentionMLA : MLA (Multi-head Latent Attention)\n- 支持LoRA降维\n- NSA (Next Step Attention)\n- 高效注意力机制
+' 依赖关系
+DeepseekV2AttentionMLA ..> AttnForwardMethod
+DeepseekV2AttentionMLA ..> AttentionBackendRegistry
 
-note right of DeepseekV2MoE : MoE (Mixture of Experts)\n- 分组TopK路由\n- 共享专家\n- 专家并行
+' 关联关系
+DeepseekV2DecoderLayer --> AttnForwardMethod : uses
 
-note right of DeepseekV2MoE : DeepSeek V2 MoE层\n- 路由+TopK选择+专家计算\n- 支持共享专家融合\n- 多路径执行(标准/DeepEP/CPU)\n- 流水线操作支持
+note right of DeepseekV2AttentionMLA : MLA (Multi-Head Latent Attention)\n核心创新：使用LoRA-style降维投影\n大幅减少KV缓存大小
 
-note right of TopK : TopK 专家选择器\n- 支持分组TopK\n- 归一化权重\n- 路由缩放因子\n- 自定义路由函数\n- 多格式输出(STANDARD/TRITON/BYPASSED)
+note right of DeepseekV2MoE : 支持路由专家 + 共享专家\n所有专家在本地GPU上
 
-note right of TopKConfig : TopK 配置参数\n- 专家选择数量\n- 分组TopK设置\n- 路由缩放因子\n- 权重归一化\n- 输出格式配置
+note right of SiluAndMul : DeepSeek的核心激活函数\nSwiGLU = SiLU(gate) * up_proj\n支持多种硬件加速实现
 
-note right of FusedMoE : FusedMoE 专家融合\n- 核心成员已简化，仅显示关键配置和组件\n- 支持量化(FP8/AWQ/MXFP4)\n- Triton/FlashInfer内核加速\n- 专家并行调度
+note right of RMSNorm : DeepSeek使用的层归一化\n相比LayerNorm节省计算量\n仅对特征维度进行RMS归一化
 
-note right of MoEGate : MoE路由门\n- 专家权重矩阵\n- 路由偏置校正\n- 支持预填充CP优化\n- 硬件加速(DSV3/AITER)
-
-note right of MoeRunnerConfig : MoE运行配置\n- 专家数量和大小\n- 激活函数和缩放\n- 门控和位置参数
-
-note right of DeepseekVL2MlpProjector : 多模态投影器\n- MLP投影\n- Token池化\n- 下采样支持
+note right of DeepseekV3ForCausalLM : DeepSeek-V3 专用配置
+note right of DeepseekV32ForCausalLM : DeepSeek-V3.2 专用配置
 
 @enduml

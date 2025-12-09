@@ -1,0 +1,240 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?><svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" contentScriptType="application/ecmascript" contentStyleType="text/css" height="1230px" preserveAspectRatio="none" style="width:2187px;height:1230px;" version="1.1" viewBox="0 0 2187 1230" width="2187px" zoomAndPan="magnify"><defs><filter height="300%" id="f1p07uty1gomiy" width="300%" x="-1" y="-1"><feGaussianBlur result="blurOut" stdDeviation="2.0"/><feColorMatrix in="blurOut" result="blurOut2" type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 .4 0"/><feOffset dx="4.0" dy="4.0" in="blurOut2" result="blurOut3"/><feBlend in="SourceGraphic" in2="blurOut3" mode="normal"/></filter></defs><g><text fill="#000000" font-family="sans-serif" font-size="18" lengthAdjust="spacing" textLength="312" x="931" y="17.4023">SGLang量化推理架构（以W8A8为例）</text><!--MD5=[d85ca718deec93f8239cbbdbea118cb5]
+cluster quantization.base_config--><polygon fill="#FFFFFF" filter="url(#f1p07uty1gomiy)" points="577,408.8392,762,408.8392,769,431.3275,1596,431.3275,1596,769.3892,577,769.3892,577,408.8392" style="stroke:#000000;stroke-width:1.5;"/><line style="stroke:#000000;stroke-width:1.5;" x1="577" x2="769" y1="431.3275" y2="431.3275"/><text fill="#000000" font-family="sans-serif" font-size="14" font-weight="bold" lengthAdjust="spacing" textLength="179" x="581" y="424.3744">quantization.base_config</text><!--MD5=[b53d93666457c74f9458b7dfabf8d63f]
+cluster quantization.w8a8_int8--><polygon fill="#FFFFFF" filter="url(#f1p07uty1gomiy)" points="1620,605.6092,1794,605.6092,1801,628.0975,2170,628.0975,2170,985.0692,1620,985.0692,1620,605.6092" style="stroke:#000000;stroke-width:1.5;"/><line style="stroke:#000000;stroke-width:1.5;" x1="1620" x2="1801" y1="628.0975" y2="628.0975"/><text fill="#000000" font-family="sans-serif" font-size="14" font-weight="bold" lengthAdjust="spacing" textLength="168" x="1624" y="621.1444">quantization.w8a8_int8</text><!--MD5=[640e8951b3a07830040f55723274d4f1]
+cluster linear--><polygon fill="#FFFFFF" filter="url(#f1p07uty1gomiy)" points="79,159.1992,126,159.1992,133,181.6875,553,181.6875,553,572.6092,79,572.6092,79,159.1992" style="stroke:#000000;stroke-width:1.5;"/><line style="stroke:#000000;stroke-width:1.5;" x1="79" x2="133" y1="181.6875" y2="181.6875"/><text fill="#000000" font-family="sans-serif" font-size="14" font-weight="bold" lengthAdjust="spacing" textLength="41" x="83" y="174.7344">linear</text><!--MD5=[30dd419177ab697198e7b46f89506177]
+cluster parameter--><polygon fill="#FFFFFF" filter="url(#f1p07uty1gomiy)" points="16,1034.0692,95,1034.0692,102,1056.5575,786,1056.5575,786,1223.7592,16,1223.7592,16,1034.0692" style="stroke:#000000;stroke-width:1.5;"/><line style="stroke:#000000;stroke-width:1.5;" x1="16" x2="102" y1="1056.5575" y2="1056.5575"/><text fill="#000000" font-family="sans-serif" font-size="14" font-weight="bold" lengthAdjust="spacing" textLength="73" x="20" y="1049.6044">parameter</text><!--MD5=[e91c1a4b5acdeea7335b57bbce66c349]
+cluster torch.nn--><polygon fill="#FFFFFF" filter="url(#f1p07uty1gomiy)" points="263,27.1992,327,27.1992,334,49.6875,369,49.6875,369,126.1992,263,126.1992,263,27.1992" style="stroke:#000000;stroke-width:1.5;"/><line style="stroke:#000000;stroke-width:1.5;" x1="263" x2="334" y1="49.6875" y2="49.6875"/><text fill="#000000" font-family="sans-serif" font-size="14" font-weight="bold" lengthAdjust="spacing" textLength="58" x="267" y="42.7344">torch.nn</text><!--MD5=[a08c1d44d44c7746c7c648a3cc8ab8bc]
+class quantization.base_config.QuantizeMethodBase--><rect codeLine="5" fill="#FEFECE" filter="url(#f1p07uty1gomiy)" height="99.8203" id="quantization.base_config.QuantizeMethodBase" style="stroke:#A80036;stroke-width:1.5;" width="511" x="592.5" y="443.8392"/><ellipse cx="783.25" cy="459.8392" fill="#ADD1B2" rx="11" ry="11" style="stroke:#A80036;stroke-width:1.0;"/><path d="M785.7231,465.9823 Q785.1421,466.2811 784.5029,466.4305 Q783.8638,466.5799 783.1582,466.5799 Q780.6514,466.5799 779.3315,464.9281 Q778.0117,463.2762 778.0117,460.1551 Q778.0117,457.0257 779.3315,455.3739 Q780.6514,453.722 783.1582,453.722 Q783.8638,453.722 784.5112,453.8714 Q785.1587,454.0209 785.7231,454.3197 L785.7231,457.0423 Q785.0923,456.4613 784.4988,456.1915 Q783.9053,455.9217 783.2744,455.9217 Q781.9297,455.9217 781.2449,456.9884 Q780.5601,458.055 780.5601,460.1551 Q780.5601,462.2469 781.2449,463.3136 Q781.9297,464.3802 783.2744,464.3802 Q783.9053,464.3802 784.4988,464.1105 Q785.0923,463.8407 785.7231,463.2596 Z " fill="#000000"/><text fill="#000000" font-family="sans-serif" font-size="12" lengthAdjust="spacing" textLength="121" x="803.75" y="464.3744">QuantizeMethodBase</text><line style="stroke:#A80036;stroke-width:1.5;" x1="593.5" x2="1102.5" y1="475.8392" y2="475.8392"/><text fill="#000000" font-family="sans-serif" font-size="11" lengthAdjust="spacing" textLength="99" x="598.5" y="490.474">量化方法的抽象基类</text><line style="stroke:#A80036;stroke-width:1.5;" x1="593.5" x2="1102.5" y1="496.7943" y2="496.7943"/><ellipse cx="603.5" cy="507.7943" fill="#84BE84" rx="3" ry="3" style="stroke:#038048;stroke-width:1.0;"/><text fill="#000000" font-family="sans-serif" font-size="11" font-style="italic" lengthAdjust="spacing" textLength="485" x="612.5" y="511.4291">create_weights(layer, *args, **kwargs) 注册量化参数（如权重weight、缩放因子weight_scale）</text><ellipse cx="603.5" cy="520.7494" fill="#84BE84" rx="3" ry="3" style="stroke:#038048;stroke-width:1.0;"/><text fill="#000000" font-family="sans-serif" font-size="11" font-style="italic" lengthAdjust="spacing" textLength="210" x="612.5" y="524.3841">apply(layer, x, bias=None) 执行量化计算</text><ellipse cx="603.5" cy="533.7045" fill="#84BE84" rx="3" ry="3" style="stroke:#038048;stroke-width:1.0;"/><text fill="#000000" font-family="sans-serif" font-size="11" lengthAdjust="spacing" textLength="303" x="612.5" y="537.3392">process_weights_after_loading(layer) 权重加载后的后处理</text><!--MD5=[300e3af3b86d4a406ac4743fc32b3200]
+class quantization.base_config.LinearMethodBase--><rect codeLine="12" fill="#FEFECE" filter="url(#f1p07uty1gomiy)" height="86.8652" id="quantization.base_config.LinearMethodBase" style="stroke:#A80036;stroke-width:1.5;" width="521" x="827.5" y="666.5192"/><ellipse cx="1031.25" cy="682.5192" fill="#ADD1B2" rx="11" ry="11" style="stroke:#A80036;stroke-width:1.0;"/><path d="M1033.7231,688.6623 Q1033.1421,688.9611 1032.5029,689.1105 Q1031.8638,689.2599 1031.1582,689.2599 Q1028.6514,689.2599 1027.3315,687.6081 Q1026.0117,685.9562 1026.0117,682.8351 Q1026.0117,679.7057 1027.3315,678.0539 Q1028.6514,676.402 1031.1582,676.402 Q1031.8638,676.402 1032.5112,676.5514 Q1033.1587,676.7009 1033.7231,676.9997 L1033.7231,679.7223 Q1033.0923,679.1413 1032.4988,678.8715 Q1031.9053,678.6017 1031.2744,678.6017 Q1029.9297,678.6017 1029.2449,679.6684 Q1028.5601,680.735 1028.5601,682.8351 Q1028.5601,684.9269 1029.2449,685.9936 Q1029.9297,687.0602 1031.2744,687.0602 Q1031.9053,687.0602 1032.4988,686.7905 Q1033.0923,686.5207 1033.7231,685.9396 Z " fill="#000000"/><text fill="#000000" font-family="sans-serif" font-size="12" lengthAdjust="spacing" textLength="105" x="1051.75" y="687.0544">LinearMethodBase</text><line style="stroke:#A80036;stroke-width:1.5;" x1="828.5" x2="1347.5" y1="698.5192" y2="698.5192"/><text fill="#000000" font-family="sans-serif" font-size="11" lengthAdjust="spacing" textLength="132" x="833.5" y="713.154">线性层量化方法的抽象基类</text><line style="stroke:#A80036;stroke-width:1.5;" x1="828.5" x2="1347.5" y1="719.4743" y2="719.4743"/><ellipse cx="838.5" cy="730.4743" fill="#84BE84" rx="3" ry="3" style="stroke:#038048;stroke-width:1.0;"/><text fill="#000000" font-family="sans-serif" font-size="11" font-style="italic" lengthAdjust="spacing" textLength="495" x="847.5" y="734.1091">create_weights(layer, input_size_per_partition, output_partition_sizes, ...) 注册线性层量化参数</text><ellipse cx="838.5" cy="743.4294" fill="#84BE84" rx="3" ry="3" style="stroke:#038048;stroke-width:1.0;"/><text fill="#000000" font-family="sans-serif" font-size="11" font-style="italic" lengthAdjust="spacing" textLength="232" x="847.5" y="747.0641">apply(layer, x, bias=None) 执行量化线性计算</text><!--MD5=[5e0ece1152924977169c7d0897adde88]
+class quantization.base_config.QuantizationConfig--><rect codeLine="26" fill="#FEFECE" filter="url(#f1p07uty1gomiy)" height="99.8203" id="quantization.base_config.QuantizationConfig" style="stroke:#A80036;stroke-width:1.5;" width="441" x="1138.5" y="443.8392"/><ellipse cx="1300.75" cy="459.8392" fill="#ADD1B2" rx="11" ry="11" style="stroke:#A80036;stroke-width:1.0;"/><path d="M1303.2231,465.9823 Q1302.6421,466.2811 1302.0029,466.4305 Q1301.3638,466.5799 1300.6582,466.5799 Q1298.1514,466.5799 1296.8315,464.9281 Q1295.5117,463.2762 1295.5117,460.1551 Q1295.5117,457.0257 1296.8315,455.3739 Q1298.1514,453.722 1300.6582,453.722 Q1301.3638,453.722 1302.0112,453.8714 Q1302.6587,454.0209 1303.2231,454.3197 L1303.2231,457.0423 Q1302.5923,456.4613 1301.9988,456.1915 Q1301.4053,455.9217 1300.7744,455.9217 Q1299.4297,455.9217 1298.7449,456.9884 Q1298.0601,458.055 1298.0601,460.1551 Q1298.0601,462.2469 1298.7449,463.3136 Q1299.4297,464.3802 1300.7744,464.3802 Q1301.4053,464.3802 1301.9988,464.1105 Q1302.5923,463.8407 1303.2231,463.2596 Z " fill="#000000"/><text fill="#000000" font-family="sans-serif" font-size="12" lengthAdjust="spacing" textLength="108" x="1321.25" y="464.3744">QuantizationConfig</text><line style="stroke:#A80036;stroke-width:1.5;" x1="1139.5" x2="1578.5" y1="475.8392" y2="475.8392"/><text fill="#000000" font-family="sans-serif" font-size="11" lengthAdjust="spacing" textLength="99" x="1158.5" y="490.474">量化配置的抽象基类</text><ellipse cx="1149.5" cy="499.7943" fill="none" rx="3" ry="3" style="stroke:#038048;stroke-width:1.0;"/><text fill="#000000" font-family="sans-serif" font-size="11" lengthAdjust="spacing" textLength="310" x="1158.5" y="503.4291">packed_modules_mapping: Dict[str, List[str]] 打包模块映射</text><line style="stroke:#A80036;stroke-width:1.5;" x1="1139.5" x2="1578.5" y1="509.7494" y2="509.7494"/><ellipse cx="1149.5" cy="520.7494" fill="#84BE84" rx="3" ry="3" style="stroke:#038048;stroke-width:1.0;"/><text fill="#000000" font-family="sans-serif" font-size="11" font-style="italic" lengthAdjust="spacing" textLength="150" x="1158.5" y="524.3841">get_name(): str 获取配置名称</text><ellipse cx="1149.5" cy="533.7045" fill="#84BE84" rx="3" ry="3" style="stroke:#038048;stroke-width:1.0;"/><text fill="#000000" font-family="sans-serif" font-size="11" font-style="italic" lengthAdjust="spacing" textLength="415" x="1158.5" y="537.3392">get_quant_method(layer, prefix): QuantizeMethodBase 根据层信息选择量化方法</text><!--MD5=[75c3eaaf6db40343e8f1603caea32b59]
+class quantization.w8a8_int8.W8A8Int8LinearMethod--><rect codeLine="18" fill="#FEFECE" filter="url(#f1p07uty1gomiy)" height="112.7754" id="quantization.w8a8_int8.W8A8Int8LinearMethod" style="stroke:#A80036;stroke-width:1.5;" width="519" x="1635.5" y="856.2992"/><ellipse cx="1823.75" cy="872.2992" fill="#ADD1B2" rx="11" ry="11" style="stroke:#A80036;stroke-width:1.0;"/><path d="M1826.2231,878.4423 Q1825.6421,878.7411 1825.0029,878.8905 Q1824.3638,879.0399 1823.6582,879.0399 Q1821.1514,879.0399 1819.8315,877.3881 Q1818.5117,875.7362 1818.5117,872.6151 Q1818.5117,869.4857 1819.8315,867.8339 Q1821.1514,866.182 1823.6582,866.182 Q1824.3638,866.182 1825.0112,866.3314 Q1825.6587,866.4809 1826.2231,866.7797 L1826.2231,869.5023 Q1825.5923,868.9213 1824.9988,868.6515 Q1824.4053,868.3817 1823.7744,868.3817 Q1822.4297,868.3817 1821.7449,869.4484 Q1821.0601,870.515 1821.0601,872.6151 Q1821.0601,874.7069 1821.7449,875.7736 Q1822.4297,876.8402 1823.7744,876.8402 Q1824.4053,876.8402 1824.9988,876.5705 Q1825.5923,876.3007 1826.2231,875.7196 Z " fill="#000000"/><text fill="#000000" font-family="sans-serif" font-size="12" lengthAdjust="spacing" textLength="134" x="1844.25" y="876.8344">W8A8Int8LinearMethod</text><line style="stroke:#A80036;stroke-width:1.5;" x1="1636.5" x2="2153.5" y1="888.2992" y2="888.2992"/><text fill="#000000" font-family="sans-serif" font-size="11" lengthAdjust="spacing" textLength="143" x="1655.5" y="902.934">W8A8 Int8量化方法的实现类</text><rect fill="none" height="6" style="stroke:#C82930;stroke-width:1.0;" width="6" x="1643.5" y="909.2543"/><text fill="#000000" font-family="sans-serif" font-size="11" lengthAdjust="spacing" textLength="270" x="1655.5" y="915.8891">quantization_config: W8A8Int8Config 量化配置对象</text><line style="stroke:#A80036;stroke-width:1.5;" x1="1636.5" x2="2153.5" y1="922.2094" y2="922.2094"/><ellipse cx="1646.5" cy="933.2094" fill="#84BE84" rx="3" ry="3" style="stroke:#038048;stroke-width:1.0;"/><text fill="#000000" font-family="sans-serif" font-size="11" lengthAdjust="spacing" textLength="493" x="1655.5" y="936.8441">create_weights(layer, input_size_per_partition, output_partition_sizes, ...) 注册W8A8量化参数</text><ellipse cx="1646.5" cy="946.1645" fill="#84BE84" rx="3" ry="3" style="stroke:#038048;stroke-width:1.0;"/><text fill="#000000" font-family="sans-serif" font-size="11" lengthAdjust="spacing" textLength="263" x="1655.5" y="949.7992">apply(layer, x, bias=None) 执行W8A8量化矩阵乘法</text><ellipse cx="1646.5" cy="959.1195" fill="#84BE84" rx="3" ry="3" style="stroke:#038048;stroke-width:1.0;"/><text fill="#000000" font-family="sans-serif" font-size="11" lengthAdjust="spacing" textLength="303" x="1655.5" y="962.7543">process_weights_after_loading(layer) 权重加载后的后处理</text><!--MD5=[3596629490571d08934a65aedc2618e8]
+class quantization.w8a8_int8.W8A8Int8Config--><rect codeLine="33" fill="#FEFECE" filter="url(#f1p07uty1gomiy)" height="138.6855" id="quantization.w8a8_int8.W8A8Int8Config" style="stroke:#A80036;stroke-width:1.5;" width="472" x="1647" y="640.6092"/><ellipse cx="1832.75" cy="656.6092" fill="#ADD1B2" rx="11" ry="11" style="stroke:#A80036;stroke-width:1.0;"/><path d="M1835.2231,662.7523 Q1834.6421,663.0511 1834.0029,663.2005 Q1833.3638,663.3499 1832.6582,663.3499 Q1830.1514,663.3499 1828.8315,661.6981 Q1827.5117,660.0462 1827.5117,656.9251 Q1827.5117,653.7957 1828.8315,652.1439 Q1830.1514,650.492 1832.6582,650.492 Q1833.3638,650.492 1834.0112,650.6414 Q1834.6587,650.7909 1835.2231,651.0897 L1835.2231,653.8123 Q1834.5923,653.2313 1833.9988,652.9615 Q1833.4053,652.6917 1832.7744,652.6917 Q1831.4297,652.6917 1830.7449,653.7584 Q1830.0601,654.825 1830.0601,656.9251 Q1830.0601,659.0169 1830.7449,660.0836 Q1831.4297,661.1502 1832.7744,661.1502 Q1833.4053,661.1502 1833.9988,660.8805 Q1834.5923,660.6107 1835.2231,660.0296 Z " fill="#000000"/><text fill="#000000" font-family="sans-serif" font-size="12" lengthAdjust="spacing" textLength="92" x="1853.25" y="661.1444">W8A8Int8Config</text><line style="stroke:#A80036;stroke-width:1.5;" x1="1648" x2="2118" y1="672.6092" y2="672.6092"/><text fill="#000000" font-family="sans-serif" font-size="11" lengthAdjust="spacing" textLength="121" x="1667" y="687.244">W8A8 Int8量化的配置类</text><rect fill="none" height="6" style="stroke:#C82930;stroke-width:1.0;" width="6" x="1655" y="693.5643"/><text fill="#000000" font-family="sans-serif" font-size="11" lengthAdjust="spacing" textLength="244" x="1667" y="700.1991">quant_description: Dict[str, Any] 量化描述配置</text><rect fill="none" height="6" style="stroke:#C82930;stroke-width:1.0;" width="6" x="1655" y="706.5194"/><text fill="#000000" font-family="sans-serif" font-size="11" lengthAdjust="spacing" textLength="159" x="1667" y="713.1541">is_dynamic: bool 是否动态量化</text><rect fill="none" height="6" style="stroke:#C82930;stroke-width:1.0;" width="6" x="1655" y="719.4745"/><text fill="#000000" font-family="sans-serif" font-size="11" lengthAdjust="spacing" textLength="152" x="1667" y="726.1092">ignore: List[str] 忽略的层列表</text><line style="stroke:#A80036;stroke-width:1.5;" x1="1648" x2="2118" y1="732.4295" y2="732.4295"/><ellipse cx="1658" cy="743.4295" fill="#84BE84" rx="3" ry="3" style="stroke:#038048;stroke-width:1.0;"/><text fill="#000000" font-family="sans-serif" font-size="11" lengthAdjust="spacing" textLength="150" x="1667" y="747.0643">get_name(): str 获取配置名称</text><ellipse cx="1658" cy="756.3846" fill="#84BE84" rx="3" ry="3" style="stroke:#038048;stroke-width:1.0;"/><text fill="#000000" font-family="sans-serif" font-size="11" lengthAdjust="spacing" textLength="446" x="1667" y="760.0194">get_quant_method(layer, prefix): QuantizeMethodBase 根据层信息返回W8A8量化方法</text><ellipse cx="1658" cy="769.3397" fill="#84BE84" rx="3" ry="3" style="stroke:#038048;stroke-width:1.0;"/><text fill="#000000" font-family="sans-serif" font-size="11" lengthAdjust="spacing" textLength="282" x="1667" y="772.9745">from_config(config): W8A8Int8Config 从配置创建实例</text><!--MD5=[a778345cbf7b1327e4095eaf4464ee5e]
+class linear.LinearBase--><rect codeLine="43" fill="#FEFECE" filter="url(#f1p07uty1gomiy)" height="151.6406" id="linear.LinearBase" style="stroke:#A80036;stroke-width:1.5;" width="441" x="95.5" y="194.1992"/><ellipse cx="280.75" cy="210.1992" fill="#ADD1B2" rx="11" ry="11" style="stroke:#A80036;stroke-width:1.0;"/><path d="M283.2231,216.3423 Q282.6421,216.6411 282.0029,216.7905 Q281.3638,216.9399 280.6582,216.9399 Q278.1514,216.9399 276.8315,215.2881 Q275.5117,213.6362 275.5117,210.5151 Q275.5117,207.3857 276.8315,205.7339 Q278.1514,204.082 280.6582,204.082 Q281.3638,204.082 282.0112,204.2314 Q282.6587,204.3809 283.2231,204.6797 L283.2231,207.4023 Q282.5923,206.8213 281.9988,206.5515 Q281.4053,206.2817 280.7744,206.2817 Q279.4297,206.2817 278.7449,207.3484 Q278.0601,208.415 278.0601,210.5151 Q278.0601,212.6069 278.7449,213.6736 Q279.4297,214.7402 280.7744,214.7402 Q281.4053,214.7402 281.9988,214.4705 Q282.5923,214.2007 283.2231,213.6196 Z " fill="#000000"/><text fill="#000000" font-family="sans-serif" font-size="12" lengthAdjust="spacing" textLength="62" x="301.25" y="214.7344">LinearBase</text><line style="stroke:#A80036;stroke-width:1.5;" x1="96.5" x2="535.5" y1="226.1992" y2="226.1992"/><text fill="#000000" font-family="sans-serif" font-size="11" lengthAdjust="spacing" textLength="217" x="115.5" y="240.834">线性层的抽象基类（策略模式中的“上下文”）</text><rect fill="none" height="6" style="stroke:#C82930;stroke-width:1.0;" width="6" x="103.5" y="247.1543"/><text fill="#000000" font-family="sans-serif" font-size="11" lengthAdjust="spacing" textLength="122" x="115.5" y="253.7891">input_size: int 输入维度</text><rect fill="none" height="6" style="stroke:#C82930;stroke-width:1.0;" width="6" x="103.5" y="260.1094"/><text fill="#000000" font-family="sans-serif" font-size="11" lengthAdjust="spacing" textLength="130" x="115.5" y="266.7441">output_size: int 输出维度</text><rect fill="none" height="6" style="stroke:#C82930;stroke-width:1.0;" width="6" x="103.5" y="273.0645"/><text fill="#000000" font-family="sans-serif" font-size="11" lengthAdjust="spacing" textLength="251" x="115.5" y="279.6992">quant_config: QuantizationConfig 量化配置对象</text><rect fill="none" height="6" style="stroke:#C82930;stroke-width:1.0;" width="6" x="103.5" y="286.0195"/><text fill="#000000" font-family="sans-serif" font-size="11" lengthAdjust="spacing" textLength="287" x="115.5" y="292.6543">quant_method: QuantizeMethodBase 量化方法策略对象</text><rect fill="none" height="6" style="stroke:#C82930;stroke-width:1.0;" width="6" x="103.5" y="298.9746"/><text fill="#000000" font-family="sans-serif" font-size="11" lengthAdjust="spacing" textLength="213" x="115.5" y="305.6094">params_dtype: torch.dtype 参数数据类型</text><line style="stroke:#A80036;stroke-width:1.5;" x1="96.5" x2="535.5" y1="311.9297" y2="311.9297"/><ellipse cx="106.5" cy="322.9297" fill="#84BE84" rx="3" ry="3" style="stroke:#038048;stroke-width:1.0;"/><text fill="#000000" font-family="sans-serif" font-size="11" lengthAdjust="spacing" textLength="415" x="115.5" y="326.5645">__init__(input_size, output_size, quant_config=None, ...) 初始化并选择量化策略</text><ellipse cx="106.5" cy="335.8848" fill="#84BE84" rx="3" ry="3" style="stroke:#038048;stroke-width:1.0;"/><text fill="#000000" font-family="sans-serif" font-size="11" lengthAdjust="spacing" textLength="236" x="115.5" y="339.5195">forward(x): Tensor 前向推理，委托给量化方法</text><!--MD5=[c80e247c30ff35b75db72643f812852c]
+class linear.ColumnParallelLinear--><rect codeLine="54" fill="#FEFECE" filter="url(#f1p07uty1gomiy)" height="125.7305" id="linear.ColumnParallelLinear" style="stroke:#A80036;stroke-width:1.5;" width="389" x="134.5" y="430.8792"/><ellipse cx="264.75" cy="446.8792" fill="#ADD1B2" rx="11" ry="11" style="stroke:#A80036;stroke-width:1.0;"/><path d="M267.2231,453.0223 Q266.6421,453.3211 266.0029,453.4705 Q265.3638,453.6199 264.6582,453.6199 Q262.1514,453.6199 260.8315,451.9681 Q259.5117,450.3162 259.5117,447.1951 Q259.5117,444.0657 260.8315,442.4139 Q262.1514,440.762 264.6582,440.762 Q265.3638,440.762 266.0112,440.9114 Q266.6587,441.0609 267.2231,441.3597 L267.2231,444.0823 Q266.5923,443.5013 265.9988,443.2315 Q265.4053,442.9617 264.7744,442.9617 Q263.4297,442.9617 262.7449,444.0284 Q262.0601,445.095 262.0601,447.1951 Q262.0601,449.2869 262.7449,450.3536 Q263.4297,451.4202 264.7744,451.4202 Q265.4053,451.4202 265.9988,451.1505 Q266.5923,450.8807 267.2231,450.2996 Z " fill="#000000"/><text fill="#000000" font-family="sans-serif" font-size="12" lengthAdjust="spacing" textLength="120" x="285.25" y="451.4144">ColumnParallelLinear</text><line style="stroke:#A80036;stroke-width:1.5;" x1="135.5" x2="522.5" y1="462.8792" y2="462.8792"/><text fill="#000000" font-family="sans-serif" font-size="11" lengthAdjust="spacing" textLength="165" x="154.5" y="477.514">张量并行列线性层（具体实现类）</text><rect fill="none" height="6" style="stroke:#C82930;stroke-width:1.0;" width="6" x="142.5" y="483.8343"/><text fill="#000000" font-family="sans-serif" font-size="11" lengthAdjust="spacing" textLength="176" x="154.5" y="490.4691">gather_output: bool 是否收集输出</text><rect fill="none" height="6" style="stroke:#C82930;stroke-width:1.0;" width="6" x="142.5" y="496.7894"/><text fill="#000000" font-family="sans-serif" font-size="11" lengthAdjust="spacing" textLength="130" x="154.5" y="503.4241">tp_rank: int 张量并行排名</text><rect fill="none" height="6" style="stroke:#C82930;stroke-width:1.0;" width="6" x="142.5" y="509.7445"/><text fill="#000000" font-family="sans-serif" font-size="11" lengthAdjust="spacing" textLength="127" x="154.5" y="516.3792">tp_size: int 张量并行大小</text><line style="stroke:#A80036;stroke-width:1.5;" x1="135.5" x2="522.5" y1="522.6995" y2="522.6995"/><ellipse cx="145.5" cy="533.6995" fill="#84BE84" rx="3" ry="3" style="stroke:#038048;stroke-width:1.0;"/><text fill="#000000" font-family="sans-serif" font-size="11" lengthAdjust="spacing" textLength="363" x="154.5" y="537.3343">__init__(input_size, output_size, bias=True, ...) 初始化并注册量化参数</text><ellipse cx="145.5" cy="546.6546" fill="#84BE84" rx="3" ry="3" style="stroke:#038048;stroke-width:1.0;"/><text fill="#000000" font-family="sans-serif" font-size="11" lengthAdjust="spacing" textLength="361" x="154.5" y="550.2894">forward(x): Tuple[Tensor, Optional[Tensor]] 前向推理，调用量化计算</text><!--MD5=[62f68095f3a7eefaf7ed4e982a3d26e2]
+class parameter.ModelWeightParameter--><rect codeLine="63" fill="#FEFECE" filter="url(#f1p07uty1gomiy)" height="138.6855" id="parameter.ModelWeightParameter" style="stroke:#A80036;stroke-width:1.5;" width="346" x="32" y="1069.0692"/><ellipse cx="134.25" cy="1085.0692" fill="#ADD1B2" rx="11" ry="11" style="stroke:#A80036;stroke-width:1.0;"/><path d="M136.7231,1091.2123 Q136.1421,1091.5111 135.5029,1091.6605 Q134.8638,1091.8099 134.1582,1091.8099 Q131.6514,1091.8099 130.3315,1090.1581 Q129.0117,1088.5062 129.0117,1085.3851 Q129.0117,1082.2557 130.3315,1080.6039 Q131.6514,1078.952 134.1582,1078.952 Q134.8638,1078.952 135.5112,1079.1014 Q136.1587,1079.2509 136.7231,1079.5497 L136.7231,1082.2723 Q136.0923,1081.6913 135.4988,1081.4215 Q134.9053,1081.1517 134.2744,1081.1517 Q132.9297,1081.1517 132.2449,1082.2184 Q131.5601,1083.285 131.5601,1085.3851 Q131.5601,1087.4769 132.2449,1088.5436 Q132.9297,1089.6102 134.2744,1089.6102 Q134.9053,1089.6102 135.4988,1089.3405 Q136.0923,1089.0707 136.7231,1088.4896 Z " fill="#000000"/><text fill="#000000" font-family="sans-serif" font-size="12" lengthAdjust="spacing" textLength="133" x="154.75" y="1089.6044">ModelWeightParameter</text><line style="stroke:#A80036;stroke-width:1.5;" x1="33" x2="377" y1="1101.0692" y2="1101.0692"/><text fill="#000000" font-family="sans-serif" font-size="11" lengthAdjust="spacing" textLength="165" x="52" y="1115.704">模型权重参数类（支持并行加载）</text><rect fill="none" height="6" style="stroke:#C82930;stroke-width:1.0;" width="6" x="40" y="1122.0243"/><text fill="#000000" font-family="sans-serif" font-size="11" lengthAdjust="spacing" textLength="229" x="52" y="1128.6591">data: torch.Tensor[int8] int8类型的权重张量</text><rect fill="none" height="6" style="stroke:#C82930;stroke-width:1.0;" width="6" x="40" y="1134.9794"/><text fill="#000000" font-family="sans-serif" font-size="11" lengthAdjust="spacing" textLength="143" x="52" y="1141.6141">input_dim: int 输入维度索引</text><rect fill="none" height="6" style="stroke:#C82930;stroke-width:1.0;" width="6" x="40" y="1147.9345"/><text fill="#000000" font-family="sans-serif" font-size="11" lengthAdjust="spacing" textLength="151" x="52" y="1154.5692">output_dim: int 输出维度索引</text><rect fill="none" height="6" style="stroke:#C82930;stroke-width:1.0;" width="6" x="40" y="1160.8895"/><text fill="#000000" font-family="sans-serif" font-size="11" lengthAdjust="spacing" textLength="203" x="52" y="1167.5243">weight_loader: Callable 权重加载器函数</text><line style="stroke:#A80036;stroke-width:1.5;" x1="33" x2="377" y1="1173.8446" y2="1173.8446"/><ellipse cx="43" cy="1184.8446" fill="#84BE84" rx="3" ry="3" style="stroke:#038048;stroke-width:1.0;"/><text fill="#000000" font-family="sans-serif" font-size="11" lengthAdjust="spacing" textLength="320" x="52" y="1188.4794">load_column_parallel_weight(loaded_weight) 加载列并行权重</text><ellipse cx="43" cy="1197.7997" fill="#84BE84" rx="3" ry="3" style="stroke:#038048;stroke-width:1.0;"/><text fill="#000000" font-family="sans-serif" font-size="11" lengthAdjust="spacing" textLength="300" x="52" y="1201.4345">load_row_parallel_weight(loaded_weight) 加载行并行权重</text><!--MD5=[18b7baff726282f60bf72dfe554507ab]
+class parameter.ChannelQuantScaleParameter--><rect codeLine="73" fill="#FEFECE" filter="url(#f1p07uty1gomiy)" height="112.7754" id="parameter.ChannelQuantScaleParameter" style="stroke:#A80036;stroke-width:1.5;" width="357" x="413.5" y="1082.0292"/><ellipse cx="503.25" cy="1098.0292" fill="#ADD1B2" rx="11" ry="11" style="stroke:#A80036;stroke-width:1.0;"/><path d="M505.7231,1104.1723 Q505.1421,1104.4711 504.5029,1104.6205 Q503.8638,1104.7699 503.1582,1104.7699 Q500.6514,1104.7699 499.3315,1103.1181 Q498.0117,1101.4662 498.0117,1098.3451 Q498.0117,1095.2157 499.3315,1093.5639 Q500.6514,1091.912 503.1582,1091.912 Q503.8638,1091.912 504.5112,1092.0614 Q505.1587,1092.2109 505.7231,1092.5097 L505.7231,1095.2323 Q505.0923,1094.6513 504.4988,1094.3815 Q503.9053,1094.1117 503.2744,1094.1117 Q501.9297,1094.1117 501.2449,1095.1784 Q500.5601,1096.245 500.5601,1098.3451 Q500.5601,1100.4369 501.2449,1101.5036 Q501.9297,1102.5702 503.2744,1102.5702 Q503.9053,1102.5702 504.4988,1102.3005 Q505.0923,1102.0307 505.7231,1101.4496 Z " fill="#000000"/><text fill="#000000" font-family="sans-serif" font-size="12" lengthAdjust="spacing" textLength="169" x="523.75" y="1102.5644">ChannelQuantScaleParameter</text><line style="stroke:#A80036;stroke-width:1.5;" x1="414.5" x2="769.5" y1="1114.0292" y2="1114.0292"/><text fill="#000000" font-family="sans-serif" font-size="11" lengthAdjust="spacing" textLength="99" x="433.5" y="1128.664">通道量化缩放参数类</text><rect fill="none" height="6" style="stroke:#C82930;stroke-width:1.0;" width="6" x="421.5" y="1134.9843"/><text fill="#000000" font-family="sans-serif" font-size="11" lengthAdjust="spacing" textLength="285" x="433.5" y="1141.6191">data: torch.Tensor[float32] float32类型的缩放因子张量</text><rect fill="none" height="6" style="stroke:#C82930;stroke-width:1.0;" width="6" x="421.5" y="1147.9394"/><text fill="#000000" font-family="sans-serif" font-size="11" lengthAdjust="spacing" textLength="151" x="433.5" y="1154.5741">output_dim: int 输出维度索引</text><rect fill="none" height="6" style="stroke:#C82930;stroke-width:1.0;" width="6" x="421.5" y="1160.8945"/><text fill="#000000" font-family="sans-serif" font-size="11" lengthAdjust="spacing" textLength="203" x="433.5" y="1167.5292">weight_loader: Callable 权重加载器函数</text><line style="stroke:#A80036;stroke-width:1.5;" x1="414.5" x2="769.5" y1="1173.8495" y2="1173.8495"/><ellipse cx="424.5" cy="1184.8495" fill="#84BE84" rx="3" ry="3" style="stroke:#038048;stroke-width:1.0;"/><text fill="#000000" font-family="sans-serif" font-size="11" lengthAdjust="spacing" textLength="331" x="433.5" y="1188.4843">load_column_parallel_weight(loaded_weight) 加载通道缩放因子</text><!--MD5=[8c531128956a2ac9024aa8ee044055fe]
+class torch.nn.Module--><rect fill="#FEFECE" filter="url(#f1p07uty1gomiy)" height="48" id="torch.nn.Module" style="stroke:#A80036;stroke-width:1.5;" width="74" x="279" y="62.1992"/><ellipse cx="294" cy="78.1992" fill="#ADD1B2" rx="11" ry="11" style="stroke:#A80036;stroke-width:1.0;"/><path d="M296.4731,84.3423 Q295.8921,84.6411 295.2529,84.7905 Q294.6138,84.9399 293.9082,84.9399 Q291.4014,84.9399 290.0815,83.2881 Q288.7617,81.6362 288.7617,78.5151 Q288.7617,75.3857 290.0815,73.7339 Q291.4014,72.082 293.9082,72.082 Q294.6138,72.082 295.2612,72.2314 Q295.9087,72.3809 296.4731,72.6797 L296.4731,75.4023 Q295.8423,74.8213 295.2488,74.5515 Q294.6553,74.2817 294.0244,74.2817 Q292.6797,74.2817 291.9949,75.3484 Q291.3101,76.415 291.3101,78.5151 Q291.3101,80.6069 291.9949,81.6736 Q292.6797,82.7402 294.0244,82.7402 Q294.6553,82.7402 295.2488,82.4705 Q295.8423,82.2007 296.4731,81.6196 Z " fill="#000000"/><text fill="#000000" font-family="sans-serif" font-size="12" lengthAdjust="spacing" textLength="42" x="308" y="82.7344">Module</text><line style="stroke:#A80036;stroke-width:1.5;" x1="280" x2="352" y1="94.1992" y2="94.1992"/><line style="stroke:#A80036;stroke-width:1.5;" x1="280" x2="352" y1="102.1992" y2="102.1992"/><!--MD5=[490e3284ccff3639223d3072ccc44410]
+reverse link quantization.base_config.QuantizeMethodBase to quantization.base_config.LinearMethodBase--><path codeLine="82" d="M918.95,558.0692 C958,592.9292 1005.43,635.2592 1040.09,666.1992 " fill="none" id="quantization.base_config.QuantizeMethodBase-backto-quantization.base_config.LinearMethodBase" style="stroke:#A80036;stroke-width:1.0;"/><polygon fill="none" points="914.45,563.4392,904.19,544.8992,923.77,552.9992,914.45,563.4392" style="stroke:#A80036;stroke-width:1.0;"/><!--MD5=[6df7355d3ba937e669a783ff5e44ac41]
+reverse link quantization.base_config.LinearMethodBase to quantization.w8a8_int8.W8A8Int8LinearMethod--><path codeLine="83" d="M1280.87,758.9292 C1398.03,788.0692 1548.12,825.4092 1670.59,855.8692 " fill="none" id="quantization.base_config.LinearMethodBase-backto-quantization.w8a8_int8.W8A8Int8LinearMethod" style="stroke:#A80036;stroke-width:1.0;"/><polygon fill="none" points="1279.32,765.7592,1261.6,754.1392,1282.7,752.1692,1279.32,765.7592" style="stroke:#A80036;stroke-width:1.0;"/><!--MD5=[6efd0f84426013c97c734d4b88e34960]
+reverse link quantization.base_config.QuantizationConfig to quantization.w8a8_int8.W8A8Int8Config--><path codeLine="84" d="M1499.23,552.0692 C1565.58,579.1992 1645.33,611.7992 1714.9,640.2392 " fill="none" id="quantization.base_config.QuantizationConfig-backto-quantization.w8a8_int8.W8A8Int8Config" style="stroke:#A80036;stroke-width:1.0;"/><polygon fill="none" points="1496.81,558.6492,1480.95,544.5992,1502.11,545.6892,1496.81,558.6492" style="stroke:#A80036;stroke-width:1.0;"/><!--MD5=[cf09703fd748dcbc577be5b89711a2fb]
+reverse link linear.LinearBase to linear.ColumnParallelLinear--><path codeLine="85" d="M321.66,367.5492 C322.91,388.9492 324.21,411.0792 325.36,430.6592 " fill="none" id="linear.LinearBase-backto-linear.ColumnParallelLinear" style="stroke:#A80036;stroke-width:1.0;"/><polygon fill="none" points="314.67,367.9692,320.49,347.5992,328.65,367.1492,314.67,367.9692" style="stroke:#A80036;stroke-width:1.0;"/><!--MD5=[da85b50ccee0034e6fbada7df28b5410]
+reverse link torch.nn.Module to linear.LinearBase--><path codeLine="86" d="M316,131.9792 C316,150.6192 316,172.7792 316,193.7992 " fill="none" id="torch.nn.Module-backto-linear.LinearBase" style="stroke:#A80036;stroke-width:1.0;"/><polygon fill="none" points="309,132.1092,316,112.1092,323,132.1092,309,132.1092" style="stroke:#A80036;stroke-width:1.0;"/><!--MD5=[1aebe3c29940ba1448c64408bf826062]
+reverse link linear.LinearBase to quantization.base_config.QuantizeMethodBase--><path codeLine="89" d="M509.66,351.7292 C583.34,382.4392 665.04,416.4892 729.69,443.4392 " fill="none" id="linear.LinearBase-backto-quantization.base_config.QuantizeMethodBase" style="stroke:#A80036;stroke-width:1.0;"/><polygon fill="#A80036" points="497.88,346.8192,501.88,352.8192,508.9569,351.4346,504.9569,345.4346,497.88,346.8192" style="stroke:#A80036;stroke-width:1.0;"/><text fill="#000000" font-family="sans-serif" font-size="13" lengthAdjust="spacing" textLength="91" x="598.95" y="389.4076">quant_method</text><!--MD5=[646faa5edab16cf0024f13d53a4e7085]
+reverse link linear.ColumnParallelLinear to parameter.ModelWeightParameter--><path codeLine="90" d="M314.29,570.9892 C289.92,697.2692 241.56,947.9192 218.22,1068.9092 " fill="none" id="linear.ColumnParallelLinear-backto-parameter.ModelWeightParameter" style="stroke:#A80036;stroke-width:1.0;"/><polygon fill="#A80036" points="316.71,558.4392,311.6429,563.57,314.4301,570.2207,319.4972,565.0899,316.71,558.4392" style="stroke:#A80036;stroke-width:1.0;"/><text fill="#000000" font-family="sans-serif" font-size="13" lengthAdjust="spacing" textLength="42" x="269.25" y="822.8676">weight</text><!--MD5=[27c4d8539b9e8c65c91da618275964fd]
+reverse link linear.ColumnParallelLinear to parameter.ChannelQuantScaleParameter--><path codeLine="91" d="M342.63,570.7892 C354.34,629.0192 373.54,710.7292 400,779.2992 C443.31,891.5092 514.09,1013.1092 556.55,1081.8092 " fill="none" id="linear.ColumnParallelLinear-backto-parameter.ChannelQuantScaleParameter" style="stroke:#A80036;stroke-width:1.0;"/><polygon fill="#A80036" points="340.18,558.3692,337.4171,565.03,342.5029,570.1422,345.2658,563.4814,340.18,558.3692" style="stroke:#A80036;stroke-width:1.0;"/><text fill="#000000" font-family="sans-serif" font-size="13" lengthAdjust="spacing" textLength="81" x="418.72" y="822.8676">weight_scale</text><!--MD5=[79cd16604910e9149292a9299e674c84]
+link quantization.w8a8_int8.W8A8Int8LinearMethod to parameter.ModelWeightParameter--><path codeLine="94" d="M1635.26,919.1192 C1268.9,929.1792 620.06,956.4392 396,1026.0692 C366.28,1035.3092 336.22,1049.8692 309.02,1065.4492 " fill="none" id="quantization.w8a8_int8.W8A8Int8LinearMethod-to-parameter.ModelWeightParameter" style="stroke:#A80036;stroke-width:1.0;stroke-dasharray:7.0,7.0;"/><polygon fill="#A80036" points="304.93,1067.8192,314.7241,1066.7818,309.2597,1065.3185,310.723,1059.8542,304.93,1067.8192" style="stroke:#A80036;stroke-width:1.0;"/><text fill="#000000" font-family="sans-serif" font-size="13" lengthAdjust="spacing" textLength="117" x="489.05" y="1014.6376">creates &amp; registers</text><!--MD5=[444ebf37381ef90ebee71629fb493417]
+link quantization.w8a8_int8.W8A8Int8LinearMethod to parameter.ChannelQuantScaleParameter--><path codeLine="95" d="M1635.23,958.2892 C1381.47,1001.8592 1001.59,1067.0892 777.08,1105.6392 " fill="none" id="quantization.w8a8_int8.W8A8Int8LinearMethod-to-parameter.ChannelQuantScaleParameter" style="stroke:#A80036;stroke-width:1.0;stroke-dasharray:7.0,7.0;"/><polygon fill="#A80036" points="772.3,1106.4592,781.8523,1108.858,777.2261,1105.6025,780.4815,1100.9763,772.3,1106.4592" style="stroke:#A80036;stroke-width:1.0;"/><text fill="#000000" font-family="sans-serif" font-size="13" lengthAdjust="spacing" textLength="117" x="1361.21" y="1014.6376">creates &amp; registers</text><!--MD5=[9d24e9ec7b01981f008d53f3b2c13f4f]
+link quantization.w8a8_int8.W8A8Int8Config to quantization.w8a8_int8.W8A8Int8LinearMethod--><path codeLine="98" d="M1887.11,779.7592 C1888.47,802.3792 1889.96,827.3792 1891.28,849.4792 " fill="none" id="quantization.w8a8_int8.W8A8Int8Config-to-quantization.w8a8_int8.W8A8Int8LinearMethod" style="stroke:#A80036;stroke-width:1.0;stroke-dasharray:7.0,7.0;"/><polygon fill="#A80036" points="1891.58,854.4292,1895.0338,845.2058,1891.2805,849.4382,1887.0482,845.6849,1891.58,854.4292" style="stroke:#A80036;stroke-width:1.0;"/><text fill="#000000" font-family="sans-serif" font-size="13" lengthAdjust="spacing" textLength="45" x="1890.72" y="822.8676">creates</text><!--MD5=[7a603cf41ea4b61dfd49098784993e9c]
+link linear.LinearBase to quantization.base_config.QuantizationConfig--><path codeLine="99" d="M536.86,294.0392 C700.1,314.0792 926.79,348.2992 1121,400.8392 C1160.37,411.4892 1202.2,426.3692 1239.64,441.0492 " fill="none" id="linear.LinearBase-to-quantization.base_config.QuantizationConfig" style="stroke:#A80036;stroke-width:1.0;stroke-dasharray:7.0,7.0;"/><polygon fill="#A80036" points="1244.2,442.8492,1237.2845,435.8367,1239.5459,441.0218,1234.3607,443.2832,1244.2,442.8492" style="stroke:#A80036;stroke-width:1.0;"/><text fill="#000000" font-family="sans-serif" font-size="13" lengthAdjust="spacing" textLength="29" x="1079.55" y="389.4076">uses</text><!--MD5=[165923b12ab85be655c468b3471a66a7]
+link linear.ColumnParallelLinear to quantization.w8a8_int8.W8A8Int8LinearMethod--><path codeLine="100" d="M380.02,556.8892 C387.73,567.2492 395.33,578.0592 402,588.6092 C452.7,668.8192 419.66,725.7692 498,779.2992 C589.01,841.4892 1249.52,881.9092 1628.84,900.2592 " fill="none" id="linear.ColumnParallelLinear-to-quantization.w8a8_int8.W8A8Int8LinearMethod" style="stroke:#A80036;stroke-width:1.0;stroke-dasharray:7.0,7.0;"/><polygon fill="#A80036" points="1633.73,900.4992,1624.9347,896.0673,1628.7359,900.2566,1624.5465,904.0579,1633.73,900.4992" style="stroke:#A80036;stroke-width:1.0;"/><text fill="#000000" font-family="sans-serif" font-size="13" lengthAdjust="spacing" textLength="77" x="499" y="715.0276">delegates to</text><!--MD5=[1e160ad356dc7c12e23e8af2ab0ae773]
+@startuml SGLang量化推理架构图
+
+title SGLang量化推理架构（以W8A8为例）
+
+' 类继承关系
+class quantization.base_config.QuantizeMethodBase {
+    量化方法的抽象基类
+    + {abstract} create_weights(layer, *args, **kwargs) 注册量化参数（如权重weight、缩放因子weight_scale）
+    + {abstract} apply(layer, x, bias=None) 执行量化计算
+    + process_weights_after_loading(layer) 权重加载后的后处理
+}
+
+class quantization.base_config.LinearMethodBase {
+    线性层量化方法的抽象基类
+    + {abstract} create_weights(layer, input_size_per_partition, output_partition_sizes, ...) 注册线性层量化参数
+    + {abstract} apply(layer, x, bias=None) 执行量化线性计算
+}
+
+class quantization.w8a8_int8.W8A8Int8LinearMethod {
+    W8A8 Int8量化方法的实现类
+    - quantization_config: W8A8Int8Config 量化配置对象
+    + create_weights(layer, input_size_per_partition, output_partition_sizes, ...) 注册W8A8量化参数
+    + apply(layer, x, bias=None) 执行W8A8量化矩阵乘法
+    + process_weights_after_loading(layer) 权重加载后的后处理
+}
+
+class quantization.base_config.QuantizationConfig {
+    量化配置的抽象基类
+    + packed_modules_mapping: Dict[str, List[str]] 打包模块映射
+    + {abstract} get_name(): str 获取配置名称
+    + {abstract} get_quant_method(layer, prefix): QuantizeMethodBase 根据层信息选择量化方法
+}
+
+class quantization.w8a8_int8.W8A8Int8Config {
+    W8A8 Int8量化的配置类
+    - quant_description: Dict[str, Any] 量化描述配置
+    - is_dynamic: bool 是否动态量化
+    - ignore: List[str] 忽略的层列表
+    + get_name(): str 获取配置名称
+    + get_quant_method(layer, prefix): QuantizeMethodBase 根据层信息返回W8A8量化方法
+    + from_config(config): W8A8Int8Config 从配置创建实例
+}
+
+class linear.LinearBase {
+    线性层的抽象基类（策略模式中的“上下文”）
+    - input_size: int 输入维度
+    - output_size: int 输出维度
+    - quant_config: QuantizationConfig 量化配置对象
+    - quant_method: QuantizeMethodBase 量化方法策略对象
+    - params_dtype: torch.dtype 参数数据类型
+    + __init__(input_size, output_size, quant_config=None, ...) 初始化并选择量化策略
+    + forward(x): Tensor 前向推理，委托给量化方法
+}
+
+class linear.ColumnParallelLinear {
+    张量并行列线性层（具体实现类）
+    - gather_output: bool 是否收集输出
+    - tp_rank: int 张量并行排名
+    - tp_size: int 张量并行大小
+    + __init__(input_size, output_size, bias=True, ...) 初始化并注册量化参数
+    + forward(x): Tuple[Tensor, Optional[Tensor]] 前向推理，调用量化计算
+}
+
+class parameter.ModelWeightParameter {
+    模型权重参数类（支持并行加载）
+    - data: torch.Tensor[int8] int8类型的权重张量
+    - input_dim: int 输入维度索引
+    - output_dim: int 输出维度索引
+    - weight_loader: Callable 权重加载器函数
+    + load_column_parallel_weight(loaded_weight) 加载列并行权重
+    + load_row_parallel_weight(loaded_weight) 加载行并行权重
+}
+
+class parameter.ChannelQuantScaleParameter {
+    通道量化缩放参数类
+    - data: torch.Tensor[float32] float32类型的缩放因子张量
+    - output_dim: int 输出维度索引
+    - weight_loader: Callable 权重加载器函数
+    + load_column_parallel_weight(loaded_weight) 加载通道缩放因子
+}
+
+' 继承关系
+quantization.base_config.QuantizeMethodBase <|- - quantization.base_config.LinearMethodBase
+quantization.base_config.LinearMethodBase <|- - quantization.w8a8_int8.W8A8Int8LinearMethod
+quantization.base_config.QuantizationConfig <|- - quantization.w8a8_int8.W8A8Int8Config
+linear.LinearBase <|- - linear.ColumnParallelLinear
+torch.nn.Module <|- - linear.LinearBase
+
+' 组合关系
+linear.LinearBase *- - quantization.base_config.QuantizeMethodBase : quant_method
+linear.ColumnParallelLinear *- - parameter.ModelWeightParameter : weight
+linear.ColumnParallelLinear *- - parameter.ChannelQuantScaleParameter : weight_scale
+
+' 参数创建和注册关系
+quantization.w8a8_int8.W8A8Int8LinearMethod ..> parameter.ModelWeightParameter : creates & registers
+quantization.w8a8_int8.W8A8Int8LinearMethod ..> parameter.ChannelQuantScaleParameter : creates & registers
+
+' 依赖关系
+quantization.w8a8_int8.W8A8Int8Config ..> quantization.w8a8_int8.W8A8Int8LinearMethod : creates
+linear.LinearBase ..> quantization.base_config.QuantizationConfig : uses
+linear.ColumnParallelLinear ..> quantization.w8a8_int8.W8A8Int8LinearMethod : delegates to
+
+@enduml
+
+@startuml SGLang量化推理架构图
+
+title SGLang量化推理架构（以W8A8为例）
+
+class quantization.base_config.QuantizeMethodBase {
+    量化方法的抽象基类
+    + {abstract} create_weights(layer, *args, **kwargs) 注册量化参数（如权重weight、缩放因子weight_scale）
+    + {abstract} apply(layer, x, bias=None) 执行量化计算
+    + process_weights_after_loading(layer) 权重加载后的后处理
+}
+
+class quantization.base_config.LinearMethodBase {
+    线性层量化方法的抽象基类
+    + {abstract} create_weights(layer, input_size_per_partition, output_partition_sizes, ...) 注册线性层量化参数
+    + {abstract} apply(layer, x, bias=None) 执行量化线性计算
+}
+
+class quantization.w8a8_int8.W8A8Int8LinearMethod {
+    W8A8 Int8量化方法的实现类
+    - quantization_config: W8A8Int8Config 量化配置对象
+    + create_weights(layer, input_size_per_partition, output_partition_sizes, ...) 注册W8A8量化参数
+    + apply(layer, x, bias=None) 执行W8A8量化矩阵乘法
+    + process_weights_after_loading(layer) 权重加载后的后处理
+}
+
+class quantization.base_config.QuantizationConfig {
+    量化配置的抽象基类
+    + packed_modules_mapping: Dict[str, List[str]] 打包模块映射
+    + {abstract} get_name(): str 获取配置名称
+    + {abstract} get_quant_method(layer, prefix): QuantizeMethodBase 根据层信息选择量化方法
+}
+
+class quantization.w8a8_int8.W8A8Int8Config {
+    W8A8 Int8量化的配置类
+    - quant_description: Dict[str, Any] 量化描述配置
+    - is_dynamic: bool 是否动态量化
+    - ignore: List[str] 忽略的层列表
+    + get_name(): str 获取配置名称
+    + get_quant_method(layer, prefix): QuantizeMethodBase 根据层信息返回W8A8量化方法
+    + from_config(config): W8A8Int8Config 从配置创建实例
+}
+
+class linear.LinearBase {
+    线性层的抽象基类（策略模式中的“上下文”）
+    - input_size: int 输入维度
+    - output_size: int 输出维度
+    - quant_config: QuantizationConfig 量化配置对象
+    - quant_method: QuantizeMethodBase 量化方法策略对象
+    - params_dtype: torch.dtype 参数数据类型
+    + __init__(input_size, output_size, quant_config=None, ...) 初始化并选择量化策略
+    + forward(x): Tensor 前向推理，委托给量化方法
+}
+
+class linear.ColumnParallelLinear {
+    张量并行列线性层（具体实现类）
+    - gather_output: bool 是否收集输出
+    - tp_rank: int 张量并行排名
+    - tp_size: int 张量并行大小
+    + __init__(input_size, output_size, bias=True, ...) 初始化并注册量化参数
+    + forward(x): Tuple[Tensor, Optional[Tensor]] 前向推理，调用量化计算
+}
+
+class parameter.ModelWeightParameter {
+    模型权重参数类（支持并行加载）
+    - data: torch.Tensor[int8] int8类型的权重张量
+    - input_dim: int 输入维度索引
+    - output_dim: int 输出维度索引
+    - weight_loader: Callable 权重加载器函数
+    + load_column_parallel_weight(loaded_weight) 加载列并行权重
+    + load_row_parallel_weight(loaded_weight) 加载行并行权重
+}
+
+class parameter.ChannelQuantScaleParameter {
+    通道量化缩放参数类
+    - data: torch.Tensor[float32] float32类型的缩放因子张量
+    - output_dim: int 输出维度索引
+    - weight_loader: Callable 权重加载器函数
+    + load_column_parallel_weight(loaded_weight) 加载通道缩放因子
+}
+
+quantization.base_config.QuantizeMethodBase <|- - quantization.base_config.LinearMethodBase
+quantization.base_config.LinearMethodBase <|- - quantization.w8a8_int8.W8A8Int8LinearMethod
+quantization.base_config.QuantizationConfig <|- - quantization.w8a8_int8.W8A8Int8Config
+linear.LinearBase <|- - linear.ColumnParallelLinear
+torch.nn.Module <|- - linear.LinearBase
+
+linear.LinearBase *- - quantization.base_config.QuantizeMethodBase : quant_method
+linear.ColumnParallelLinear *- - parameter.ModelWeightParameter : weight
+linear.ColumnParallelLinear *- - parameter.ChannelQuantScaleParameter : weight_scale
+
+quantization.w8a8_int8.W8A8Int8LinearMethod ..> parameter.ModelWeightParameter : creates & registers
+quantization.w8a8_int8.W8A8Int8LinearMethod ..> parameter.ChannelQuantScaleParameter : creates & registers
+
+quantization.w8a8_int8.W8A8Int8Config ..> quantization.w8a8_int8.W8A8Int8LinearMethod : creates
+linear.LinearBase ..> quantization.base_config.QuantizationConfig : uses
+linear.ColumnParallelLinear ..> quantization.w8a8_int8.W8A8Int8LinearMethod : delegates to
+
+@enduml
+
+PlantUML version 1.2021.00(Sun Jan 10 18:25:05 CST 2021)
+(MIT source distribution)
+Java Runtime: Java(TM) SE Runtime Environment
+JVM: Java HotSpot(TM) 64-Bit Server VM
+Default Encoding: UTF-8
+Language: zh
+Country: CN
+--></g></svg>

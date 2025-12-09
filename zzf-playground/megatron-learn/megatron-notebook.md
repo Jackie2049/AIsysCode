@@ -8,10 +8,15 @@ Megatron-LM/
                     class MegatronModule(torch.nn.Module)
                     class GraphableMegatronModule(MegatronModule)
                     class Float16Module(MegatronModule)
+                transformer_block.py
+                    class TransformerBlock(MegatronModule)
             models/
                 common/
                     language_module/
                         class LanguageModule(MegatronModule)
+                    embeddings/
+                        language_model_embeddings.py
+                            class LanguageModelEmbedding(MegatronModule)
                 gpt/
                     gpt_model.py
                         class GPTModel(LanguageModule)
@@ -24,14 +29,14 @@ TransformerConfig: 继承自ModelParallelConfig，包含所有transformer相关�
 ModelParallelConfig: 基础配置类，管理张量并行、管道并行、专家并行、上下文并行等各种并行策略的配置
 ProcessGroupCollection: 进程组集合，用于管理各种并行通信组（TP、PP、DP、CP、EP等）
 2. 核心模块 ✅
-TransformerBlock: transformer的顶层模块，包含多个TransformerLayer，支持层构建和前向传播
+TransformerBlock: transformer的顶层模块，包含多个TransformerLayer，支持层构建和前向传播 [done]
 TransformerLayer: 单个transformer层，包含SelfAttention、MLP和LayerNorm
 SelfAttention: 自注意力机制，支持多头注意力、RoPE位置编码、各种注意力后端（flash/fused/unfused/auto/local）
 MLP: 前馈网络，包含两个线性层和激活函数，支持GELU/SwiGLU等激活函数
 3. 模型架构 ✅
-MegatronModule: 基础模块类，提供checkpoint保存、状态字典管理等功能
-GraphableMegatronModule: 支持CUDA图的Megatron模块，用于性能优化
-LanguageModule: 语言模型的基础类，提供通用的语言模型功能和注意力后端设置
+MegatronModule: 基础模块类，提供checkpoint保存、状态字典管理等功能 [done]
+GraphableMegatronModule: 支持CUDA图的Megatron模块，用于性能优化 [done]
+LanguageModule: 语言模型的基础类，提供通用的语言模型功能和注意力后端设置 [done]
 GPTModel: GPT语言模型实现，包含embedding层、decoder块和输出层，支持多种位置编码类型
 4. 并行状态管理 ✅
 ParallelState: 管理各种并行组的创建和状态，包括：
@@ -85,4 +90,12 @@ Megatron问题
 setup_embeddings_and_output_layer父类方法，里面对子类成员self.embedding进行了赋值
 ![alt text](image.png)
 
+MegatronModule、Float16Module、LanguageModule看完了
 下次继续看GPTModel
+下次继续看GPTModel的各个组件，聚焦
+- decoder
+- DP、TP、PP
+- ZeRO
+
+TransformerBlock看完了，下次继续看GPT的各个组件：rotary_pos_emb、output_layer
+以及TransformerBlock的各个组件：TransformerLayer

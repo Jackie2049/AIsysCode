@@ -1,6 +1,4 @@
 @startuml Transformers Cache System & DeepSeek MLA Architecture
-!define AWSPUML https://raw.githubusercontent.com/awslabs/aws-icons-for-plantuml/v18.0/dist
-!include AWSPUML/AWSCommon.puml
 
 title Transformers KV缓存系统与DeepSeek MLA架构类图
 

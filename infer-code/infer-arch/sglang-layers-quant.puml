@@ -1,0 +1,103 @@
+@startuml SGLang量化推理架构图
+
+title SGLang量化推理架构（以W8A8为例）
+
+' 类继承关系
+class quantization.base_config.QuantizeMethodBase {
+    量化方法的抽象基类
+    + {abstract} create_weights(layer, *args, **kwargs) 注册量化参数（如权重weight、缩放因子weight_scale）
+    + {abstract} apply(layer, x, bias=None) 执行量化计算
+    + process_weights_after_loading(layer) 权重加载后的后处理
+}
+
+class quantization.base_config.LinearMethodBase {
+    线性层量化方法的抽象基类
+    + {abstract} create_weights(layer, input_size_per_partition, output_partition_sizes, ...) 注册线性层量化参数
+    + {abstract} apply(layer, x, bias=None) 执行量化线性计算
+}
+
+class quantization.w8a8_int8.W8A8Int8LinearMethod {
+    W8A8 Int8量化方法的实现类
+    - quantization_config: W8A8Int8Config 量化配置对象
+    + create_weights(layer, input_size_per_partition, output_partition_sizes, ...) 注册W8A8量化参数
+    + apply(layer, x, bias=None) 执行W8A8量化矩阵乘法
+    + process_weights_after_loading(layer) 权重加载后的后处理
+}
+
+class quantization.base_config.QuantizationConfig {
+    量化配置的抽象基类
+    + packed_modules_mapping: Dict[str, List[str]] 打包模块映射
+    + {abstract} get_name(): str 获取配置名称
+    + {abstract} get_quant_method(layer, prefix): QuantizeMethodBase 根据层信息选择量化方法
+}
+
+class quantization.w8a8_int8.W8A8Int8Config {
+    W8A8 Int8量化的配置类
+    - quant_description: Dict[str, Any] 量化描述配置
+    - is_dynamic: bool 是否动态量化
+    - ignore: List[str] 忽略的层列表
+    + get_name(): str 获取配置名称
+    + get_quant_method(layer, prefix): QuantizeMethodBase 根据层信息返回W8A8量化方法
+    + from_config(config): W8A8Int8Config 从配置创建实例
+}
+
+class linear.LinearBase {
+    线性层的抽象基类（策略模式中的“上下文”）
+    - input_size: int 输入维度
+    - output_size: int 输出维度
+    - quant_config: QuantizationConfig 量化配置对象
+    - quant_method: QuantizeMethodBase 量化方法策略对象
+    - params_dtype: torch.dtype 参数数据类型
+    + __init__(input_size, output_size, quant_config=None, ...) 初始化并选择量化策略
+    + forward(x): Tensor 前向推理，委托给量化方法
+}
+
+class linear.ColumnParallelLinear {
+    张量并行列线性层（具体实现类）
+    - gather_output: bool 是否收集输出
+    - tp_rank: int 张量并行排名
+    - tp_size: int 张量并行大小
+    + __init__(input_size, output_size, bias=True, ...) 初始化并注册量化参数
+    + forward(x): Tuple[Tensor, Optional[Tensor]] 前向推理，调用量化计算
+}
+
+class parameter.ModelWeightParameter {
+    模型权重参数类（支持并行加载）
+    - data: torch.Tensor[int8] int8类型的权重张量
+    - input_dim: int 输入维度索引
+    - output_dim: int 输出维度索引
+    - weight_loader: Callable 权重加载器函数
+    + load_column_parallel_weight(loaded_weight) 加载列并行权重
+    + load_row_parallel_weight(loaded_weight) 加载行并行权重
+}
+
+class parameter.ChannelQuantScaleParameter {
+    通道量化缩放参数类
+    - data: torch.Tensor[float32] float32类型的缩放因子张量
+    - output_dim: int 输出维度索引
+    - weight_loader: Callable 权重加载器函数
+    + load_column_parallel_weight(loaded_weight) 加载通道缩放因子
+}
+
+' 继承关系
+quantization.base_config.QuantizeMethodBase <|-- quantization.base_config.LinearMethodBase
+quantization.base_config.LinearMethodBase <|-- quantization.w8a8_int8.W8A8Int8LinearMethod
+quantization.base_config.QuantizationConfig <|-- quantization.w8a8_int8.W8A8Int8Config
+linear.LinearBase <|-- linear.ColumnParallelLinear
+torch.nn.Module <|-- linear.LinearBase
+
+' 组合关系
+linear.LinearBase *-- quantization.base_config.QuantizeMethodBase : quant_method
+linear.ColumnParallelLinear *-- parameter.ModelWeightParameter : weight
+linear.ColumnParallelLinear *-- parameter.ChannelQuantScaleParameter : weight_scale
+
+' 参数创建和注册关系
+quantization.w8a8_int8.W8A8Int8LinearMethod ..> parameter.ModelWeightParameter : creates & registers
+quantization.w8a8_int8.W8A8Int8LinearMethod ..> parameter.ChannelQuantScaleParameter : creates & registers
+
+' 依赖关系
+quantization.w8a8_int8.W8A8Int8Config ..> quantization.w8a8_int8.W8A8Int8LinearMethod : creates
+linear.LinearBase ..> quantization.base_config.QuantizationConfig : uses
+linear.ColumnParallelLinear ..> quantization.w8a8_int8.W8A8Int8LinearMethod : delegates to
+
+@enduml

@@ -1,0 +1,280 @@
+@startuml DeepSeek-V3 SGLang Class Diagram
+
+enum AttnForwardMethod {
+    MHA
+    MHA_CHUNKED_KV
+    MHA_ONE_SHOT
+    MLA
+    MLA_FUSED_ROPE
+    MLA_FUSED_ROPE_CPU
+    NPU_MLA_SPARSE
+}
+
+class AttentionBackendRegistry {
+    +register_attention_backends()
+    +get_attention_backends()
+}
+
+class ReplicatedLinear {
+    +forward(x)
+    复制线性层，每个rank持有完整权重副本不进行TP切分
+}
+
+class ColumnParallelLinear {
+    +forward(x)
+    列并行线性层，TP列切
+}
+
+class RowParallelLinear {
+    +forward(x)
+    行并行线性层，TP行切
+}
+
+class MergedColumnParallelLinear {
+    +forward(x)
+    合并列并行线性层，多个权重一起进行TP列切并一次性进行GEMM
+}
+
+class LinearBase {
+    +forward(x)
+    并行线性层基类
+}
+
+class PPMissingLayer {
+    +forward(x)
+    Pipeline并行占位层，继承自Identity，非PP rank使用
+}
+
+class CustomOp {
+    +__init__(*args, **kwargs)
+    +forward(x)
+    自定义算子基类，支持多平台优化
+}
+
+' 激活函数模块
+SiluAndMul --|> CustomOp : 继承
+
+' 线性层继承关系
+LinearBase <|-- ReplicatedLinear
+LinearBase <|-- ColumnParallelLinear
+LinearBase <|-- RowParallelLinear
+ColumnParallelLinear <|-- MergedColumnParallelLinear
+
+class DeepseekV2MLP {
+    -gate_up_proj: MergedColumnParallelLinear
+    -down_proj: RowParallelLinear
+    -act_fn: SiluAndMul
+
+    +forward(x)
+}
+
+class SiluAndMul {
+    +forward_native(x)
+    +forward_cuda(x)
+    +forward_npu(x)
+    +forward_xpu(x)
+    +forward_cpu(x)
+    SwiGLU激活函数：F.silu(x[..., :d]) * x[..., d:]
+}
+
+class MoEGate {
+    【STEP-1】计算门控值（logits）
+    -weight: nn.Parameter
+    -e_score_correction_bias: nn.Parameter
+    +forward(hidden_states)
+}
+
+class TopK {
+    【STEP-2】计算TopK专家加权值
+    -top_k: int
+    -renormalize: bool
+    -num_fused_shared_experts: int
+    -routed_scaling_factor: float
+    +forward(router_logits)
+}
+
+class NpuFuseEPDispatcher {
+    +dispatch(hidden_states, topk_output, **kwargs)
+    +combine(combine_input, **kwargs)
+    NPU专用MoE分发器，深度融合token路由和专家计算
+}
+
+class MoERunner {
+    +__call__(dispatch_output)
+    MoE计算执行器，实际执行专家计算
+}
+
+class FusedMoEMethodBase {
+    +apply(layer, dispatch_output)
+    +create_weights(...)
+    +create_moe_runner(...)
+    MoE量化方法基类，支持不同量化格式
+}
+
+class FusedMoE {
+    MoE层基类
+    -num_experts: int
+    -top_k: int
+    -hidden_size: int
+    -intermediate_size: int
+    -dispatcher: BaseDispatcher
+    -quant_method: FusedMoEMethodBase
+
+    +forward(hidden_states, topk_output)
+    +run_moe_core(dispatch_output)
+}
+
+class DeepEPMoE {
+    DeepEP专家并行MoE实现
+    基于DeepEP库的专家并行实现
+    -deepep_mode: DeepEPMode
+    -use_fp8_w8a8: bool
+    -use_w4afp8: bool
+
+    +forward(hidden_states, topk_output)
+    +run_moe_core(dispatch_output)
+}
+
+class NpuFuseEPMoE {
+    【STEP-3】昇腾专用MoE层（DeepEP融合实现）
+    深度融合token分派和专家计算，使用昇腾专用硬件单元
+    -num_experts: int
+    -top_k: int
+    -hidden_size: int
+    -intermediate_size: int
+    -dispatcher: NpuFuseEPDispatcher
+    -quant_method: FusedMoEMethodBase
+
+    +forward(hidden_states, topk_output)
+    +_process_weights_after_loading()  // 昇腾专用权重预处理
+}
+
+class DeepseekV2MoE {
+    -gate: MoEGate
+    -topk: TopK
+    -experts: NpuFuseEPMoE
+    -shared_experts: DeepseekV2MLP
+    -top_k: int
+    -n_routed_experts: int
+
+    +forward(hidden_states)
+    +pack_params()
+}
+
+class DeepseekV2AttentionMLA {
+    -q_lora_rank: int
+    -kv_lora_rank: int
+    -qk_nope_head_dim: int
+    -qk_rope_head_dim: int
+    -v_head_dim: int
+    
+    -fused_qkv_a_proj_with_mqa: ReplicatedLinear 将QKV各自的低秩投影合并为1次GEMM
+    -q_a_layernorm: RMSNorm
+    -q_b_proj: ColumnParallelLinear 将Q恢复到完整的头维度
+    -kv_b_proj: ColumnParallelLinear 将KV恢复到完整的头维度
+    -o_proj: RowParallelLinear 合并各个注意力头
+    
+    -attn_mqa: RadixAttention
+    -attn_mha: RadixAttention
+    -rotary_emb: RotaryEmbedding
+    
+    +forward(positions, hidden_states, forward_batch)
+    +forward_prepare(...)
+    +forward_core(...)
+}
+
+class DeepseekV2DecoderLayer {
+    -self_attn: DeepseekV2AttentionMLA
+    -mlp: DeepseekV2MLP | DeepseekV2MoE
+    -input_layernorm: RMSNorm
+    -post_attention_layernorm: RMSNorm
+    
+    +forward(positions, hidden_states, forward_batch, residual)
+}
+
+class DeepseekV2Model {
+    -embed_tokens: VocabParallelEmbedding | PPMissingLayer
+    -layers: nn.ModuleList[DeepseekV2DecoderLayer]
+    -norm: RMSNorm | PPMissingLayer
+    
+    +forward(input_ids, positions, forward_batch, input_embeds)
+}
+
+note right of DeepseekV2Model : PP策略：\n第一个rank: embed_tokens=VocabParallelEmbedding\n其他rank: embed_tokens=PPMissingLayer\n最后一个rank: norm=RMSNorm\n其他rank: norm=PPMissingLayer
+
+class DeepseekV2ForCausalLM {
+    -config: PretrainedConfig
+    -model: DeepseekV2Model
+    -lm_head: ParallelLMHead | PPMissingLayer
+    -logits_processor: LogitsProcessor
+    
+    +forward(input_ids, positions, forward_batch, input_embeds)
+    +get_input_embeddings()
+    +load_weights(weights)
+}
+
+note right of DeepseekV2ForCausalLM : PP策略：\n最后一个rank: lm_head=ParallelLMHead\n(或tie_word_embeddings时复用embed_tokens)\n其他rank: lm_head=PPMissingLayer
+
+class DeepseekV3ForCausalLM {
+}
+
+class DeepseekV32ForCausalLM {
+}
+
+' 继承关系
+DeepseekV3ForCausalLM --|> DeepseekV2ForCausalLM
+DeepseekV32ForCausalLM --|> DeepseekV2ForCausalLM
+
+' MoE层继承关系
+FusedMoE <|-- DeepEPMoE
+DeepEPMoE <|-- NpuFuseEPMoE
+
+' 组合关系
+DeepseekV2ForCausalLM *-- DeepseekV2Model
+DeepseekV2ForCausalLM *-- ParallelLMHead : lm_head (last rank)
+DeepseekV2ForCausalLM *-- PPMissingLayer : lm_head (non-last rank)
+DeepseekV2Model *-- VocabParallelEmbedding : embed_tokens (first rank)
+DeepseekV2Model *-- PPMissingLayer : embed_tokens (non-first rank)
+DeepseekV2Model *-- RMSNorm : norm (last rank)
+DeepseekV2Model *-- PPMissingLayer : norm (non-last rank)
+DeepseekV2Model *-- "n" DeepseekV2DecoderLayer
+DeepseekV2DecoderLayer *-- DeepseekV2AttentionMLA
+DeepseekV2AttentionMLA *-- ReplicatedLinear : qkv_a_proj
+DeepseekV2AttentionMLA *-- ColumnParallelLinear : q/kv_b_proj
+DeepseekV2AttentionMLA *-- RowParallelLinear : o_proj
+DeepseekV2DecoderLayer *-- "1" DeepseekV2MLP : "或"
+DeepseekV2MLP *-- MergedColumnParallelLinear : gate_up_proj
+DeepseekV2MLP *-- RowParallelLinear : down_proj
+DeepseekV2MLP *-- SiluAndMul : act_fn (SwiGLU激活)
+DeepseekV2DecoderLayer *-- "1" DeepseekV2MoE : "或"
+DeepseekV2MoE *-- MoEGate : gate (路由计算)
+DeepseekV2MoE *-- TopK : topk (专家选择)
+DeepseekV2MoE *-- NpuFuseEPMoE : experts (路由专家实现)
+NpuFuseEPMoE *-- NpuFuseEPDispatcher : dispatcher
+NpuFuseEPMoE *-- MoERunner : runner
+NpuFuseEPMoE *-- FusedMoEMethodBase : quant_method
+DeepseekV2MoE *-- "1" DeepseekV2MLP : shared_experts
+
+' 依赖关系
+DeepseekV2AttentionMLA ..> AttnForwardMethod
+DeepseekV2AttentionMLA ..> AttentionBackendRegistry
+
+' 关联关系
+DeepseekV2DecoderLayer --> AttnForwardMethod : uses
+
+note right of DeepseekV2AttentionMLA : MLA (Multi-Head Latent Attention)\n核心创新：使用LoRA-style降维投影\n大幅减少KV缓存大小
+
+note right of NpuFuseEPDispatcher : NPU专用MoE分发器\n深度融合token路由和专家计算\n利用昇腾专用MoE硬件单元
+
+note right of MoERunner : MoE计算执行器\n实际执行专家前向计算\n支持量化优化
+
+note right of FusedMoEMethodBase : MoE量化方法\n管理权重和计算量化\n支持FP8/FP4等多种格式
+
+note right of DeepseekV2MoE : 支持路由专家 + 共享专家\n所有专家在本地GPU上\n激活函数：SiluAndMul
+
+note right of SiluAndMul : SwiGLU激活函数核心\n多平台优化：CUDA/NPU/XPU/CPU\n支持量化友好结构
+
+note right of DeepseekV3ForCausalLM : DeepSeek-V3 专用配置
+note right of DeepseekV32ForCausalLM : DeepSeek-V3.2 专用配置
+
+@enduml

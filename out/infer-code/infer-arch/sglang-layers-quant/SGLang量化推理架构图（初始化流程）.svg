@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?><svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" contentScriptType="application/ecmascript" contentStyleType="text/css" height="592px" preserveAspectRatio="none" style="width:767px;height:592px;background:#000000;" version="1.1" viewBox="0 0 767 592" width="767px" zoomAndPan="magnify"><defs/><g><rect fill="#0E1211" height="1" style="stroke:#0E1211;stroke-width:1.0;" width="1" x="0" y="0"/><text fill="#33FF02" font-family="sans-serif" font-size="12" font-style="italic" font-weight="bold" lengthAdjust="spacing" textLength="124" x="5" y="17">PlantUML 1.2021.00</text><text fill="#33FF02" font-family="sans-serif" font-size="12" font-style="italic" font-weight="bold" lengthAdjust="spacing" textLength="0" x="9" y="31.1328"/><text fill="#33FF02" font-family="sans-serif" font-size="12" font-style="italic" font-weight="bold" lengthAdjust="spacing" textLength="388" x="5" y="45.2656">&lt;b&gt;This version of PlantUML is 1793 days old, so you should</text><text fill="#33FF02" font-family="sans-serif" font-size="12" font-style="italic" font-weight="bold" lengthAdjust="spacing" textLength="390" x="5" y="59.3984">&lt;b&gt;consider upgrading from https://plantuml.com/download</text><rect fill="#33FF02" height="21.4883" style="stroke:#33FF02;stroke-width:1.0;" width="755" x="5" y="69.5313"/><text fill="#000000" font-family="sans-serif" font-size="14" font-weight="bold" lengthAdjust="spacing" textLength="165" x="6" y="84.5313">[From string (line 44) ]</text><text fill="#33FF02" font-family="sans-serif" font-size="14" font-weight="bold" lengthAdjust="spacing" textLength="0" x="10" y="105.0195"/><text fill="#33FF02" font-family="sans-serif" font-size="14" font-weight="bold" lengthAdjust="spacing" textLength="327" x="5" y="121.5078">@startuml SGLang量化推理架构图（初始化流程）</text><text fill="#33FF02" font-family="sans-serif" font-size="14" font-weight="bold" lengthAdjust="spacing" textLength="0" x="10" y="137.9961"/><text fill="#33FF02" font-family="sans-serif" font-size="14" font-weight="bold" lengthAdjust="spacing" textLength="124" x="5" y="154.4844">== 初始化流程 ==</text><text fill="#33FF02" font-family="sans-serif" font-size="14" font-weight="bold" lengthAdjust="spacing" textLength="0" x="10" y="170.9727"/><text fill="#33FF02" font-family="sans-serif" font-size="14" font-weight="bold" lengthAdjust="spacing" textLength="140" x="5" y="187.4609">group Initialization</text><text fill="#33FF02" font-family="sans-serif" font-size="14" font-weight="bold" lengthAdjust="spacing" textLength="9" x="5" y="203.9492">...</text><text fill="#33FF02" font-family="sans-serif" font-size="14" font-weight="bold" lengthAdjust="spacing" textLength="160" x="5" y="220.4375">... ( skipping 19 lines )</text><text fill="#33FF02" font-family="sans-serif" font-size="14" font-weight="bold" lengthAdjust="spacing" textLength="9" x="5" y="236.9258">...</text><text fill="#33FF02" font-family="sans-serif" font-size="14" font-weight="bold" lengthAdjust="spacing" textLength="138" x="5" y="253.4141">== 前向推理流程 ==</text><text fill="#33FF02" font-family="sans-serif" font-size="14" font-weight="bold" lengthAdjust="spacing" textLength="0" x="10" y="269.9023"/><text fill="#33FF02" font-family="sans-serif" font-size="14" font-weight="bold" lengthAdjust="spacing" textLength="143" x="5" y="286.3906">group Forward Pass</text><text fill="#33FF02" font-family="sans-serif" font-size="14" font-weight="bold" lengthAdjust="spacing" textLength="358" x="5" y="302.8789">note over linear.ColumnParallelLinear : forward(x)</text><text fill="#33FF02" font-family="sans-serif" font-size="14" font-weight="bold" lengthAdjust="spacing" textLength="259" x="5" y="319.3672">activate linear.ColumnParallelLinear</text><text fill="#33FF02" font-family="sans-serif" font-size="14" font-weight="bold" lengthAdjust="spacing" textLength="710" x="25" y="335.8555">linear.ColumnParallelLinear -&gt; quantization.w8a8_int8.W8A8Int8LinearMethod : apply(self, x, bias)</text><text fill="#33FF02" font-family="sans-serif" font-size="14" font-weight="bold" lengthAdjust="spacing" textLength="400" x="25" y="352.3438">activate quantization.w8a8_int8.W8A8Int8LinearMethod</text><text fill="#33FF02" font-family="sans-serif" font-size="14" font-weight="bold" lengthAdjust="spacing" textLength="0" x="10" y="368.832"/><text fill="#33FF02" font-family="sans-serif" font-size="14" font-weight="bold" lengthAdjust="spacing" textLength="452" x="45" y="385.3203">note right : 1. 激活量化\nx_q, x_scale = per_token_quant_int8(x)</text><text fill="#33FF02" font-family="sans-serif" font-size="14" font-weight="bold" lengthAdjust="spacing" textLength="639" x="45" y="401.8086">note right : 2. Int8矩阵乘法\noutput = int8_scaled_mm(x_q, weight, x_scale, weight_scale)</text><text fill="#33FF02" font-family="sans-serif" font-size="14" font-weight="bold" lengthAdjust="spacing" textLength="0" x="10" y="418.2969"/><text fill="#33FF02" font-family="sans-serif" font-size="14" font-weight="bold" lengthAdjust="spacing" textLength="715" x="45" y="434.7852">quantization.w8a8_int8.W8A8Int8LinearMethod --&gt; linear.ColumnParallelLinear : quantized_output</text><text fill="#33FF02" font-family="sans-serif" font-size="14" font-weight="bold" lengthAdjust="spacing" textLength="417" x="25" y="451.2734">deactivate quantization.w8a8_int8.W8A8Int8LinearMethod</text><text fill="#33FF02" font-family="sans-serif" font-size="14" font-weight="bold" lengthAdjust="spacing" textLength="638" x="25" y="467.7617">linear.ColumnParallelLinear --&gt; linear.ColumnParallelLinear : return output, output_bias</text><text fill="#33FF02" font-family="sans-serif" font-size="14" font-weight="bold" lengthAdjust="spacing" textLength="276" x="5" y="484.25">deactivate linear.ColumnParallelLinear</text><text fill="#33FF02" font-family="sans-serif" font-size="14" font-weight="bold" lengthAdjust="spacing" textLength="73" x="5" y="500.7383">end group</text><text fill="#33FF02" font-family="sans-serif" font-size="14" font-weight="bold" lengthAdjust="spacing" textLength="0" x="10" y="517.2266"/><text fill="#33FF02" font-family="sans-serif" font-size="14" font-weight="bold" lengthAdjust="spacing" textLength="138" x="5" y="533.7148">== 量化原理说明 ==</text><text fill="#33FF02" font-family="sans-serif" font-size="14" font-weight="bold" lengthAdjust="spacing" textLength="0" x="10" y="550.2031"/><text fill="#33FF02" font-family="sans-serif" font-size="14" font-weight="bold" lengthAdjust="spacing" textLength="78" x="5" y="566.6914">note as N1</text><text fill="#FF0000" font-family="sans-serif" font-size="14" font-weight="bold" lengthAdjust="spacing" textLength="94" x="10" y="583.1797">Syntax Error?</text><!--MD5=[6792c4118916a255e74cb21dd2db8718]
+@startuml SGLang量化推理架构图（初始化流程）
+
+== 初始化流程 ==
+
+group Initialization
+note over linear.LinearBase : LinearBase.__init__()
+activate linear.LinearBase
+    linear.LinearBase -> quantization.w8a8_int8.W8A8Int8Config : get_quant_method(self, prefix)
+    activate quantization.w8a8_int8.W8A8Int8Config
+        quantization.w8a8_int8.W8A8Int8Config - -> linear.LinearBase : W8A8Int8LinearMethod()
+    deactivate quantization.w8a8_int8.W8A8Int8Config
+    linear.LinearBase -> linear.LinearBase : self.quant_method = W8A8Int8LinearMethod
+deactivate linear.LinearBase
+
+note over linear.ColumnParallelLinear : ColumnParallelLinear.__init__()
+activate linear.ColumnParallelLinear
+    linear.ColumnParallelLinear -> quantization.w8a8_int8.W8A8Int8LinearMethod : create_weights(layer=self, ...)
+    activate quantization.w8a8_int8.W8A8Int8LinearMethod
+        quantization.w8a8_int8.W8A8Int8LinearMethod -> linear.ColumnParallelLinear : register_parameter("weight", parameter.ModelWeightParameter)
+        quantization.w8a8_int8.W8A8Int8LinearMethod -> linear.ColumnParallelLinear : register_parameter("weight_scale", parameter.ChannelQuantScaleParameter)
+    deactivate quantization.w8a8_int8.W8A8Int8LinearMethod
+deactivate linear.ColumnParallelLinear
+end group
+
+== 前向推理流程 ==
+
+group Forward Pass
+note over linear.ColumnParallelLinear : forward(x)
+activate linear.ColumnParallelLinear
+    linear.ColumnParallelLinear -> quantization.w8a8_int8.W8A8Int8LinearMethod : apply(self, x, bias)
+    activate quantization.w8a8_int8.W8A8Int8LinearMethod
+
+        note right : 1. 激活量化\nx_q, x_scale = per_token_quant_int8(x)
+        note right : 2. Int8矩阵乘法\noutput = int8_scaled_mm(x_q, weight, x_scale, weight_scale)
+
+        quantization.w8a8_int8.W8A8Int8LinearMethod - -> linear.ColumnParallelLinear : quantized_output
+    deactivate quantization.w8a8_int8.W8A8Int8LinearMethod
+    linear.ColumnParallelLinear - -> linear.ColumnParallelLinear : return output, output_bias
+deactivate linear.ColumnParallelLinear
+end group
+
+== 量化原理说明 ==
+
+note as N1
+    <b>W8A8量化策略:</b>
+    • Weight: 静态按通道对称量化 (int8)
+    • Activation: 动态按token对称量化 (int8)
+    • Scale: 按通道存储 (float32)
+
+    <b>计算流程:</b>
+    1. x → per_token_quant_int8 → x_q(int8), x_scale(float32)
+    2. weight(int8) × x_q(int8) → raw_output
+    3. raw_output × weight_scale × x_scale → final_output
+end note
+
+@enduml
+
+PlantUML version 1.2021.00(Sun Jan 10 18:25:05 CST 2021)
+(MIT source distribution)
+Java Runtime: Java(TM) SE Runtime Environment
+JVM: Java HotSpot(TM) 64-Bit Server VM
+Default Encoding: UTF-8
+Language: zh
+Country: CN
+--></g></svg>

@@ -1,0 +1,959 @@
+# DeepEP
+
+## 项目概述
+
+**DeepEP** 是专为 **Mixture-of-Experts (MoE)** 和 **Expert Parallelism (EP)** 设计的通信库，其核心是高性能 all-to-all GPU 内核，主要用于 MoE 模型的 **dispatch** 和 **combine** 操作。
+
+### 核心功能定位
+
+- **专用性**: 主要用于 MoE EP 场景下的 dispatch 和 combine 两个过程
+- **底层实现**: 虽然基于 all-to-all 通信原语，但不是一个通用的 all-to-all 库
+- **MoE 优化**: 所有设计和优化都围绕 MoE 的专家路由和聚合需求展开
+
+### 为什么 MoE 需要 dispatch 和 combine？
+
+在 MoE 模型中，这两个过程构成完整的 all-to-all 通信模式：
+
+- **Dispatch**: 将 tokens 根据路由决策分发到对应的专家位置，形成多对多映射
+- **Combine**: 将专家的输出聚合回原始 token 位置，实现反向多对多映射
+
+**整体通信模式**: dispatch + combine = all-to-all 通信，其中每个 token 可能与多个专家通信，每个专家处理来自多个 token 的数据。
+
+### 核心特性
+
+- **高性能 all-to-all 内核**: 提供高吞吐量和低延迟的 GPU all-to-all 通信
+- **MoE 专用优化**: 专门针对 MoE 的 dispatch 和 combine 操作进行深度优化
+- **多精度支持**: 支持 FP8、BF16 等低精度操作，减少通信带宽需求
+- **双模式设计**:
+  - 普通内核: 用于**训练和推理prefill**阶段的**高吞吐通信**
+  - 低延迟内核: 用于**推理decoding**阶段的**低延迟通信**
+- **异构网络支持**: 支持 NVLink (节点内) + RDMA (节点间) 的混合通信架构
+
+### 应用场景
+
+1. **大规模 MoE 模型训练**: 如 DeepSeek-V3/R1 的专家并行训练
+2. **推理服务优化**: 降低 MoE 模型的推理延迟
+3. **分布式深度学习**: 专家并行通信的通用解决方案
+
+## 核心概念
+
+### Mixture-of-Experts (MoE)
+
+MoE 是一种稀疏的神经网络架构，通过多个"专家"子网络和门控机制来提高模型容量和效率：
+
+- **专家 (Experts)**: 独立的子网络，每个处理特定类型的输入
+- **门控网络 (Gating Network)**: 决定每个输入应该路由到哪些专家
+- **Top-K 选择**: 每个 token 选择 Top-K 个最相关的专家
+
+### Expert Parallelism (EP)
+
+专家并行是一种模型并行策略，将不同的专家分布在不同的 GPU 上：
+
+- **Dispatch**: 将输入 token 根据路由决策分发到对应的专家 GPU
+- **Compute**: 各 GPU 上的专家独立处理分配给自己的 token
+- **Combine**: 将各专家的输出聚合回原始的 token 顺序
+
+### Dispatch vs Combine 操作
+
+- **Dispatch**: tokens 根据路由决策分发到专家，形成 all-to-all 通信模式
+- **Combine**: 专家输出聚合回原始 token 位置，完成 all-to-all 通信回路
+
+## 架构设计
+
+### 整体架构
+
+DeepEP 采用分层设计，从上到下分为：
+
+1. **Python API 层**: 用户友好的高级接口
+2. **C++ 运行时层**: 核心逻辑和内存管理
+3. **CUDA 内核层**: 底层通信原语实现
+4. **通信协议层**: NVLink、RDMA、NVSHMEM
+
+### Python API 层
+
+**核心类**: `deep_ep/buffer.py` 中的 `Buffer` 类
+
+```python
+class Buffer:
+    # 核心属性
+    num_sms: int = 20  # 使用的 SM 数量
+    low_latency_mode: bool  # 是否启用低延迟模式
+
+    # 主要方法
+    def dispatch()  # 分发 token 到专家
+    def combine()   # 聚合专家输出
+    def get_dispatch_layout()  # 计算通信布局
+```
+
+**设计特点**:
+- 统一的接口封装两种通信模式
+- 自动配置管理 (SM 数量、缓冲区大小等)
+- 内存生命周期管理
+
+### C++ 运行时层
+
+**核心文件**: `deep_ep.hpp`
+
+**主要组件**:
+- **Buffer 类**: 通信缓冲区管理
+- **内存分配器**: SharedMemoryAllocator (支持 CUDA IPC 和 Fabric)
+- **事件管理**: EventHandle 类用于 CUDA 事件同步
+
+**关键数据结构**:
+```cpp
+struct Buffer {
+    // NVLink 缓冲区
+    int64_t num_nvl_bytes;
+    void* buffer_ptrs[NUM_MAX_NVL_PEERS];  // 每个 peer 的缓冲区指针
+
+    // RDMA 缓冲区
+    int64_t num_rdma_bytes;
+    void* rdma_buffer_ptr;
+
+    // 通信状态管理
+    int rank, rdma_rank, nvl_rank;  // 各级别的 rank 编号
+    bool low_latency_mode;  // 模式标识
+};
+```
+
+### CUDA 内核层
+
+**核心实现**: `csrc/kernels/` 目录
+
+**主要文件**:
+- `intranode.cu`: 节点内 NVLink 通信
+- `internode.cu`: 节点间 RDMA 通信
+- `internode_ll.cu`: 低延迟 RDMA 通信
+
+**通信原语**:
+- **All-to-All**: 全对全通信，核心 MoE 通信模式
+- **Barrier**: 同步原语，确保通信顺序
+- **Memory Copy**: 高效的内存拷贝操作
+
+**关键技术**:
+- **SM 并行**: 使用多个 SM 并发执行通信任务
+- **Warp 协作**: Warp 级别的并行 reduce 操作
+- **异步执行**: 支持 CUDA 流异步执行
+
+### 通信协议层
+
+#### NVLink 通信
+```cpp
+// 节点内高速通信
+- 带宽: 160 GB/s (H800)
+- 延迟: 极低 (< 1us)
+- 适用: 训练预填充、推理预填充
+```
+
+#### RDMA 通信
+```cpp
+// 节点间低延迟通信
+- 协议: InfiniBand GDA (Generalized Device-side Address)
+- 带宽: 50 GB/s (CX7 400Gb/s)
+- 特性: IBGDA 支持、QP 管理
+```
+
+#### NVSHMEM 集成
+```cpp
+// 统一内存管理
+- 支持: IPC 句柄交换、远程内存访问
+- 特性: 自动内存同步、错误处理
+- 配置: QP 深度管理、内存粒度控制
+```
+
+### 内存管理架构
+
+#### 缓冲区设计
+- **SymBuffer**: 对称缓冲区 (发送/接收分离)
+- **AsymBuffer**: 非对称缓冲区 (支持不同 rank 的不同大小)
+- **Buffer**: 通用缓冲区模板
+
+#### 内存分配策略
+- **NVLink 缓冲区**: 按 SM 和 rank 分配
+- **RDMA 缓冲区**: 集中分配，支持大块传输
+- **Workspace**: 临时工作空间，避免频繁分配
+
+#### 生命周期管理
+- **显式销毁**: 支持手动释放资源
+- **异常安全**: 析构函数确保资源释放
+- **IPC 支持**: 跨进程内存共享
+
+## 通信机制详解
+
+### 节点内通信 (Intra-node)
+
+使用 NVLink 实现 GPU 间的直接内存访问：
+
+- **优势**: 极高带宽 (160 GB/s)，低延迟
+- **实现**: 基于 NVLink 的 all-to-all 通信
+- **适用场景**: 单节点多 GPU 训练/推理
+
+**通信流程**:
+1. 每个 GPU 计算本 rank 需要发送给其他 rank 的 token 数量
+2. 通过 barrier 同步所有 rank 的计数信息
+3. 并行执行数据传输，使用前缀和优化内存布局
+4. 使用 warp-level reduce 聚合数据
+
+### 节点间通信 (Inter-node)
+
+结合 NVLink 和 RDMA 的混合通信策略：
+
+- **NVLink 域**: 节点内 GPU 间通信
+- **RDMA 域**: 节点间 GPU 间通信
+- **优化策略**: 非对称带宽转发 (NVLink → RDMA)
+
+**异构通信拓扑**:
+```
+Node 0       Node 1
+GPU0 ──┬─── GPU0
+       │
+GPU1 ──┼─── GPU1
+       │
+GPU2 ──┴─── GPU2
+  │      │
+ NVLink  RDMA
+```
+
+### 低延迟通信 (Low-latency)
+
+专为推理解码优化的纯 RDMA 通信：
+
+- **纯 RDMA**: 所有通信都通过 RDMA 网络
+- **IBGDA 支持**: 使用 InfiniBand Generalized Device-side Address (GDA)
+- **优势**: 最小化延迟，支持 CUDA Graph
+
+**关键特性**:
+- **Hook 机制**: 支持通信计算重叠
+- **双缓冲**: 避免通信阻塞计算
+- **QP 管理**: 每个本地专家对应一个 QP
+
+## 通信机制详解
+
+### 节点内通信 (Intra-node)
+
+使用 NVLink 实现 GPU 间的直接内存访问：
+
+- **优势**: 极高带宽 (160 GB/s)，低延迟
+- **实现**: 基于 NVLink 的 all-to-all 通信
+- **适用场景**: 单节点多 GPU 训练/推理
+
+### 节点间通信 (Inter-node)
+
+结合 NVLink 和 RDMA 的混合通信策略：
+
+- **NVLink 域**: 节点内 GPU 间通信
+- **RDMA 域**: 节点间 GPU 间通信
+- **优化策略**: 非对称带宽转发 (NVLink → RDMA)
+
+### 低延迟通信 (Low-latency)
+
+专为推理解码优化的纯 RDMA 通信：
+
+- **纯 RDMA**: 所有通信都通过 RDMA 网络
+- **IBGDA 支持**: 使用 InfiniBand Generalized Device-side Address (GDA)
+- **优势**: 最小化延迟，支持 CUDA Graph
+
+## 两种通信模式对比
+
+### 普通内核 (Normal Kernels)
+
+**特点**:
+- 高吞吐量设计
+- 支持 NVLink + RDMA 混合通信
+- 适用于训练和预填充推理
+- 需要 CPU 同步接收计数
+
+**性能数据** (H800, 4096 tokens, 7168 hidden, top-4 groups, top-8 experts):
+- 节点内: 153-158 GB/s (NVLink)
+- 节点间: 43-58 GB/s (RDMA)
+
+### 低延迟内核 (Low-latency Kernels)
+
+**特点**:
+- 纯 RDMA 通信，极低延迟
+- 支持 hook-based 通信计算重叠
+- 适用于解码推理
+- CUDA Graph 兼容
+
+**性能数据** (H800, 128 tokens, 7168 hidden, top-8 experts):
+- 延迟: 77-194 us
+- 带宽: 39-127 GB/s
+
+## 使用示例分析
+
+### 训练/预填充场景
+
+```python
+# 缓冲区初始化
+buffer = Buffer(group, num_nvl_bytes, num_rdma_bytes)
+
+# 计算通信布局
+num_tokens_per_rank, _, num_tokens_per_expert, is_token_in_rank, event = \
+    buffer.get_dispatch_layout(topk_idx, num_experts)
+
+# Dispatch: token 分发到专家
+recv_x, recv_topk_idx, recv_topk_weights, num_recv_tokens_per_expert_list, handle, event = \
+    buffer.dispatch(x, topk_idx=topk_idx, topk_weights=topk_weights,
+                   num_tokens_per_rank=num_tokens_per_rank,
+                   is_token_in_rank=is_token_in_rank,
+                   num_tokens_per_expert=num_tokens_per_expert)
+
+# Combine: 专家输出聚合
+combined_x, event = buffer.combine(recv_x, handle, topk_weights=recv_topk_weights)
+```
+
+### 推理解码场景
+
+```python
+# 低延迟缓冲区初始化
+buffer = Buffer(group, 0, num_rdma_bytes, low_latency_mode=True,
+               num_qps_per_rank=num_experts//group.size())
+
+# 低延迟 Dispatch
+recv_x, recv_count, handle, event, hook = \
+    buffer.low_latency_dispatch(hidden_states, topk_idx,
+                               num_max_dispatch_tokens_per_rank, num_experts)
+
+# 低延迟 Combine
+combined_states, event, hook = \
+    buffer.low_latency_combine(recv_x, topk_idx, topk_weights, handle)
+```
+
+## DeepEP 使用示例详解
+
+### 训练场景使用示例
+
+#### 完整训练流程
+
+```python
+import torch
+import torch.distributed as dist
+from deep_ep import Buffer, Config
+
+# 1. 初始化分布式环境
+dist.init_process_group(backend='nccl')
+local_rank = int(os.environ['LOCAL_RANK'])
+torch.cuda.set_device(local_rank)
+
+# 2. 创建通信组
+group = dist.new_group(ranks=list(range(dist.get_world_size())))
+
+# 3. 配置缓冲区大小
+hidden = 7168
+num_tokens = 4096
+num_experts = 256
+num_ranks = dist.get_world_size()
+
+# 计算缓冲区需求
+config = Buffer.get_dispatch_config(num_ranks)
+num_nvl_bytes = config.get_nvl_buffer_size_hint(hidden * 2, num_ranks)
+num_rdma_bytes = config.get_rdma_buffer_size_hint(hidden * 2, num_ranks)
+
+# 4. 创建缓冲区
+buffer = Buffer(group, num_nvl_bytes, num_rdma_bytes)
+
+# 5. 准备输入数据
+x = torch.randn(num_tokens, hidden, dtype=torch.bfloat16, device='cuda')
+scores = torch.randn(num_tokens, num_experts, dtype=torch.float32, device='cuda')
+topk_weights, topk_idx = torch.topk(scores, 8, dim=-1)  # top-8
+topk_idx = topk_idx.to(torch.int64)
+
+# 6. 计算通信布局 (可选，加速首次通信)
+num_tokens_per_rank, num_tokens_per_rdma_rank, num_tokens_per_expert, is_token_in_rank, event = \
+    buffer.get_dispatch_layout(topk_idx, num_experts)
+
+# 7. 执行 Dispatch
+recv_x, recv_topk_idx, recv_topk_weights, num_recv_tokens_per_expert_list, handle, event = \
+    buffer.dispatch(x, topk_idx=topk_idx, topk_weights=topk_weights,
+                   num_tokens_per_rank=num_tokens_per_rank,
+                   num_tokens_per_rdma_rank=num_tokens_per_rdma_rank,
+                   is_token_in_rank=is_token_in_rank,
+                   num_tokens_per_expert=num_tokens_per_expert)
+
+# 8. 执行专家计算 (这里是简化示例)
+# expert_outputs = [expert_forward(recv_x[i][:count]) for i, count in enumerate(num_recv_tokens_per_expert_list)]
+
+# 9. 执行 Combine
+combined_x, event = buffer.combine(recv_x, handle, topk_weights=recv_topk_weights)
+
+print(f"Rank {dist.get_rank()}: 通信完成，输出形状 {combined_x.shape}")
+```
+
+### 推理场景使用示例
+
+#### 解码阶段 (Decoding) - 低延迟模式
+
+```python
+# 1. 创建低延迟缓冲区
+num_max_decode_tokens = 128  # 解码 batch size
+num_rdma_bytes = Buffer.get_low_latency_rdma_size_hint(
+    num_max_decode_tokens, hidden, num_ranks, num_experts)
+
+buffer = Buffer(group, 0, num_rdma_bytes, low_latency_mode=True,
+               num_qps_per_rank=num_experts//num_ranks)
+
+# 2. 准备解码输入
+decode_tokens = 1  # 每次只处理一个新 token
+x = torch.randn(decode_tokens, hidden, dtype=torch.bfloat16, device='cuda')
+
+# 3. 执行低延迟 Dispatch
+packed_recv_x, packed_recv_count, handle, event, hook = \
+    buffer.low_latency_dispatch(x, topk_idx, num_max_decode_tokens, num_experts,
+                               return_recv_hook=True)  # 启用 hook 用于重叠
+
+# 4. 异步等待接收完成，同时可以执行其他计算
+hook()  # 等待接收完成
+
+# 5. 执行专家计算
+# expert_outputs = low_latency_expert_forward(packed_recv_x, packed_recv_count)
+
+# 6. 执行低延迟 Combine
+combined_x, event_overlap, hook = buffer.low_latency_combine(
+    packed_recv_x, topk_idx, topk_weights, handle, return_recv_hook=True)
+
+hook()  # 等待 combine 完成
+```
+
+#### 通信计算重叠 (Communication-Compute Overlap)
+
+```python
+# 使用 hook 实现通信计算重叠
+def overlapped_decode():
+    # 阶段 1: 开始通信
+    packed_recv_x, packed_recv_count, handle, event, hook = \
+        buffer.low_latency_dispatch(x, topk_idx, num_max_decode_tokens, num_experts,
+                                   return_recv_hook=True)
+
+    # 阶段 2: 并行执行计算 (注意力等)
+    attention_output = attention_forward(x)  # 与通信并行
+
+    # 阶段 3: 等待通信完成
+    hook()
+
+    # 阶段 4: 执行专家计算
+    expert_output = expert_forward(packed_recv_x, packed_recv_count)
+
+    # 阶段 5: 开始 combine 通信
+    combined_x, event_overlap, hook = buffer.low_latency_combine(
+        expert_output, topk_idx, topk_weights, handle, return_recv_hook=True)
+
+    # 阶段 6: 并行执行其他计算
+    next_attention = attention_forward(next_x)  # 与 combine 并行
+
+    # 阶段 7: 等待 combine 完成
+    hook()
+
+    return combined_x
+```
+
+## 性能优化策略
+
+### 配置调优
+
+#### SM 数量控制
+
+**全局设置**:
+```python
+Buffer.set_num_sms(24)  # 根据 GPU 架构调整
+```
+
+**推荐配置**:
+- **H100/A100**: 20-24 SMs
+- **V100**: 16-20 SMs
+- **A6000**: 12-16 SMs
+
+#### 自动调优配置
+
+**获取推荐配置**:
+```python
+# 根据 rank 数量获取推荐配置
+dispatch_config = Buffer.get_dispatch_config(num_ranks)
+combine_config = Buffer.get_combine_config(num_ranks)
+
+print(f"Dispatch config: SMs={dispatch_config.num_sms}, "
+      f"threads={dispatch_config.num_threads}, "
+      f"buffer={dispatch_config.buffer_size}")
+```
+
+**配置映射表** (部分):
+```python
+# Dispatch 配置映射
+dispatch_configs = {
+    2: Config(20, 24, 256, 6, 128),
+    8: Config(20, 6, 256, 6, 128),
+    16: Config(20, 36, 288, 20, 128),
+    32: Config(20, 32, 288, 8, 128),
+    64: Config(20, 32, 288, 8, 128),
+}
+```
+
+#### 自定义配置
+
+```python
+from deep_ep import Config
+
+# 自定义配置参数
+custom_config = Config(
+    num_sms=20,           # SM 数量
+    num_threads=256,      # 线程数
+    buffer_size=512,      # 缓冲区大小 (KB)
+    num_frags=6,          # 分片数量
+    threadblock_size=128  # 线程块大小
+)
+
+# 在 dispatch/combine 中使用
+recv_x, ... = buffer.dispatch(..., config=custom_config)
+combined_x, ... = buffer.combine(..., config=custom_config)
+```
+
+### 内存管理
+
+**缓冲区大小计算**:
+- NVLink 缓冲区: 基于隐藏层大小和专家数量
+- RDMA 缓冲区: 基于最大分发 token 数和隐藏层维度
+
+**零拷贝优化**:
+- 支持直接在 RDMA 缓冲区上进行计算
+- 减少 PyTorch 张量与通信缓冲区间的拷贝
+
+### 网络优化
+
+**流量隔离**:
+- 使用 InfiniBand VL (Virtual Lanes) 隔离不同类型流量
+- 普通内核、低延迟内核、其他工作负载分别隔离
+
+**自适应路由**:
+- 重负载环境启用自适应路由
+- 轻负载环境使用静态路由
+
+## 实际应用案例
+
+### DeepSeek-V3/R1 集成
+
+DeepEP 是 DeepSeek 系列 MoE 模型的核心通信组件：
+
+- **训练优化**: 支持大规模专家并行训练
+- **推理加速**: 显著降低 MoE 模型的推理延迟
+- **异构通信**: NVLink + RDMA 的混合架构充分利用硬件性能
+
+### SGLang 集成详解
+
+SGLang 是 DeepSeek 开发的推理引擎，DeepEP 是其 MoE 通信的核心组件。
+
+#### 架构集成
+
+**分层设计**:
+```python
+# sglang/srt/layers/moe/token_dispatcher/deepep.py
+class DeepEPDispatcher(BaseDispatcher):
+    """
+    DeepEP 调度器的主要接口，集成了普通和低延迟两种模式
+    """
+
+    def __init__(self, deepep_mode: DeepEPMode = DeepEPMode.AUTO):
+        # 根据模式创建对应的实现类
+        if deepep_mode.enable_low_latency():
+            self._low_latency_dispatcher = _DeepEPDispatcherImplLowLatency(...)
+        if deepep_mode.enable_normal():
+            self._normal_dispatcher = _DeepEPDispatcherImplNormal(...)
+
+    def dispatch(self, hidden_states, topk_output) -> DispatchOutput:
+        # 分阶段执行: dispatch_a -> hook -> dispatch_b
+        self.dispatch_a(hidden_states, topk_output)
+        if self._deepep_dispatch_hooks:
+            self._deepep_dispatch_hooks(self)  # 支持自定义 hook
+        return self.dispatch_b()
+```
+
+#### 模式选择策略
+
+**DeepEPMode 枚举**:
+```python
+class DeepEPMode(IntEnum):
+    NORMAL = auto()      # 仅普通模式
+    LOW_LATENCY = auto() # 仅低延迟模式
+    AUTO = auto()        # 自动选择 (根据推理阶段)
+```
+
+**运行时模式切换**:
+```python
+def _get_impl(self) -> _DeepEPDispatcherImplBase:
+    is_extend_in_batch = get_is_extend_in_batch()  # 检测是否为预填充
+    resolved_mode = self.deepep_mode.resolve(is_extend_in_batch)
+
+    if resolved_mode == DeepEPMode.NORMAL:
+        return self._normal_dispatcher      # 预填充使用普通模式
+    elif resolved_mode == DeepEPMode.LOW_LATENCY:
+        return self._low_latency_dispatcher # 解码使用低延迟模式
+```
+
+#### 缓冲区管理
+
+**全局缓冲区池**:
+```python
+class DeepEPBuffer:
+    _buffer = None  # 全局单例缓冲区
+
+    @classmethod
+    def get_deepep_buffer(cls, group, hidden_size, param_bytes, deepep_mode, ...):
+        if cls._buffer is not None:
+            return cls._buffer
+
+        # 动态计算缓冲区大小
+        num_nvl_bytes, num_rdma_bytes = 0, 0
+
+        if deepep_mode.enable_normal():
+            # 普通模式缓冲区计算
+            for config in (dispatch_config, combine_config):
+                num_nvl_bytes = max(config.get_nvl_buffer_size_hint(...), num_nvl_bytes)
+                num_rdma_bytes = max(config.get_rdma_buffer_size_hint(...), num_rdma_bytes)
+
+        if deepep_mode.enable_low_latency():
+            # 低延迟模式缓冲区计算
+            num_rdma_bytes = max(Buffer.get_low_latency_rdma_size_hint(...), num_rdma_bytes)
+
+        # 创建缓冲区
+        cls._buffer = Buffer(group, num_nvl_bytes, num_rdma_bytes, ...)
+        return cls._buffer
+```
+
+#### 性能优化集成
+
+**FP8 通信优化**:
+```python
+def dispatch_a(self, hidden_states, topk_output):
+    use_fp8 = not envs.SGLANG_DEEPEP_BF16_DISPATCH.get()
+    if use_fp8:
+        # 使用 FP8 减少通信开销
+        hidden_states = sglang_per_token_group_quant_fp8(
+            hidden_states, 128, column_major_scales=True)
+```
+
+**通信计算重叠**:
+```python
+def dispatch_a(self, hidden_states, topk_output):
+    # 返回 hook 用于重叠
+    packed_recv_x, packed_recv_count, handle, event, hook = \
+        buffer.low_latency_dispatch(..., return_recv_hook=True)
+
+def dispatch_b(self):
+    hook() if self.return_recv_hook else event.current_stream_wait()
+```
+
+#### 配置管理
+
+**环境变量配置**:
+```python
+# sglang/srt/environ.py
+SGLANG_DEEPEP_NUM_MAX_DISPATCH_TOKENS_PER_RANK = get_int_env_var(
+    "SGLANG_DEEPEP_NUM_MAX_DISPATCH_TOKENS_PER_RANK", 64)
+
+SGLANG_DEEPEP_BF16_DISPATCH = get_bool_env_var(
+    "SGLANG_DEEPEP_BF16_DISPATCH", False)
+```
+
+**JSON 配置支持**:
+```python
+class DeepEPConfig:
+    def __init__(self):
+        config_str = get_deepep_config()  # 从环境变量读取 JSON 配置
+        if config_str:
+            config_parsed = load_json_config(config_str)
+            self.normal_dispatch_config = Config(**config_parsed["normal_dispatch"])
+            self.normal_combine_config = Config(**config_parsed["normal_combine"])
+```
+
+### DeepSeek-V3/R1 生产实践
+
+DeepEP 在 DeepSeek-V3/R1 中的应用：
+
+#### 训练场景
+- **大规模并行**: 支持数千 GPU 的专家并行训练
+- **异构通信**: NVLink + RDMA 的混合架构充分利用硬件
+- **性能优化**: FP8 通信 + 优化的内核实现
+
+#### 推理场景
+- **低延迟解码**: 纯 RDMA 通信实现极低延迟
+- **动态批量**: 支持变长输入的动态 batch 处理
+- **容错机制**: 支持 rank 故障检测和恢复
+
+#### 性能成果
+- **训练吞吐量**: 显著提升 MoE 模型训练效率
+- **推理延迟**: 将 MoE 推理延迟降低至可接受范围
+- **资源利用**: 提高 GPU 和网络资源的利用率
+
+### 其他集成案例
+
+#### 社区分支项目
+
+**InfiniBand 增强**:
+- `Infrawaves/DeepEP_ibrc_dual-ports_multiQP`: 多 QP 和双端口 NIC 支持
+
+**诊断工具**:
+- `antgroup/DeepXTrace`: 慢 rank 定位和性能分析工具
+
+**实验性功能**:
+- `DeepEP/hybrid-ep`: TMA 指令和 PCIe 支持
+- `DeepEP/eager`: 低延迟协议优化
+- `DeepEP/zero-copy`: 通信缓冲区零拷贝
+
+## 技术亮点与挑战
+
+### 技术亮点
+
+1. **异构网络优化**: 巧妙结合 NVLink 和 RDMA 的优势
+2. **低延迟设计**: 纯 RDMA + hook 机制实现通信计算重叠
+3. **精度支持**: 原生支持 FP8，减少通信带宽需求
+4. **CUDA Graph 兼容**: 支持推理服务的高性能需求
+
+### 技术挑战
+
+1. **复杂性管理**: 多种通信模式和配置选项
+2. **调试困难**: 分布式通信的调试和性能分析复杂
+3. **硬件依赖**: 对特定 GPU 架构和网络硬件的依赖
+
+## 学习建议
+
+### 入门路径
+
+1. **理解基础概念**: MoE 原理、专家并行基本概念
+2. **掌握核心 API**: Buffer 类的基本使用方法
+3. **学习配置调优**: 不同场景下的性能优化配置
+4. **实践集成**: 在实际项目中集成 DeepEP
+
+### 进阶方向
+
+1. **内核实现研究**: 深入理解 CUDA 内核的实现细节
+2. **性能分析**: 学习通信性能分析和瓶颈识别
+3. **扩展开发**: 基于 DeepEP 开发新的通信原语
+
+## 通信机制实现细节
+
+### 节点内通信实现
+
+**核心函数**: `notify_dispatch` (intranode.cu)
+
+**通信步骤**:
+1. **计数交换**: 每个 GPU 计算要发送给其他 GPU 的 token 数量
+2. **Barrier 同步**: 使用 `barrier_block` 确保所有 GPU 就绪
+3. **前缀和计算**: 计算数据布局的偏移量
+4. **并行传输**: 使用多个 SM 并发执行数据传输
+5. **Warp 聚合**: 使用 warp-level reduce 优化小数据传输
+
+**关键优化**:
+```cpp
+// SM 并行处理不同目标 rank
+auto sm_id = static_cast<int>(blockIdx.x);
+auto dst_rank = sm_id - 1;
+
+// Warp 内并行处理 token
+auto lane_id = thread_id % 32;
+for (int i = token_start_idx + lane_id; i < token_end_idx; i += 32) {
+    count += is_token_in_rank[i * kNumRanks + dst_rank];
+}
+count = warp_reduce_sum(count);  // Warp 级聚合
+```
+
+### 节点间通信实现
+
+**核心函数**: `notify_dispatch` (internode.cu)
+
+**异构通信架构**:
+- **NVLink 域**: 节点内 GPU 间高速通信
+- **RDMA 域**: 节点间 GPU 间低延迟通信
+
+**通信流程**:
+1. **本地同步**: 节点内 GPU 通过 NVLink 同步计数信息
+2. **跨节点同步**: 使用 NVSHMEM 同步不同节点的计数信息
+3. **混合传输**: 根据目标位置选择 NVLink 或 RDMA 传输
+4. **异步操作**: 使用 `nvshmemi_ibgda_put_nbi_warp` 实现异步传输
+
+**关键数据结构**:
+```cpp
+struct SourceMeta {
+    int src_rdma_rank;                    // 源 RDMA rank
+    int is_token_in_nvl_rank_bits;        // 位掩码标识 token 所属的 NVLink rank
+};
+
+// 混合通信拓扑
+auto rdma_rank = rank / NUM_MAX_NVL_PEERS;  // RDMA 级别 rank
+auto nvl_rank = rank % NUM_MAX_NVL_PEERS;   // NVLink 级别 rank
+```
+
+### 低延迟通信实现
+
+**核心文件**: `internode_ll.cu`
+
+**通信特点**:
+- **纯 RDMA**: 所有通信通过 InfiniBand 网络
+- **预分配缓冲区**: 固定大小的接收缓冲区
+- **QP 映射**: QP 数量等于本地专家数量
+
+**关键机制**:
+```cpp
+// QP 映射: 每个本地专家对应一个 QP
+auto qp_id = expert_id % num_qps_per_rank;
+
+// 异步传输: 非阻塞发送
+nvshmemi_ibgda_put_nbi_warp(buffer, target_addr, size, dst_rank, qp_id);
+
+// Hook 机制: 支持通信计算重叠
+if (return_recv_hook) {
+    // 返回 hook 函数，不等待接收完成
+    return hook_function;
+} else {
+    // 等待接收完成
+    nvshmemi_ibgda_quiet(dst_rank, qp_id);
+}
+```
+
+## 两种通信模式对比
+
+### 普通内核 (Normal Kernels)
+
+**适用场景**:
+- 模型训练阶段 (Training)
+- 推理预填充阶段 (Prefilling)
+- 大批量 token 处理
+
+**性能特征**:
+- **高吞吐量**: 153-158 GB/s (NVLink), 43-58 GB/s (RDMA)
+- **高延迟**: 需要 CPU 同步接收计数
+- **不支持 CUDA Graph**: 隐含 CPU-GPU 同步
+
+**通信特点**:
+- 动态缓冲区分配
+- 精确的 token 计数同步
+- 支持任意 batch size
+
+**API 使用**:
+```python
+# 普通模式缓冲区
+buffer = Buffer(group, num_nvl_bytes, num_rdma_bytes, low_latency_mode=False)
+
+# Dispatch (需要等待接收计数)
+recv_x, recv_topk_idx, recv_topk_weights, num_recv_tokens_per_expert_list, handle, event = \
+    buffer.dispatch(x, topk_idx=topk_idx, topk_weights=topk_weights)
+
+# Combine
+combined_x, event = buffer.combine(recv_x, handle, topk_weights=recv_topk_weights)
+```
+
+### 低延迟内核 (Low-latency Kernels)
+
+**适用场景**:
+- 推理解码阶段 (Decoding)
+- 小批量 token 处理 (典型 128 tokens)
+- 实时推理服务
+
+**性能特征**:
+- **低延迟**: 77-194 us
+- **适中带宽**: 39-127 GB/s
+- **支持 CUDA Graph**: 无 CPU 同步
+
+**通信特点**:
+- 固定大小缓冲区
+- 预分配接收空间
+- Hook-based 重叠执行
+
+**API 使用**:
+```python
+# 低延迟模式缓冲区
+buffer = Buffer(group, 0, num_rdma_bytes, low_latency_mode=True,
+               num_qps_per_rank=num_experts//group.size())
+
+# Dispatch (返回 hook 用于重叠)
+recv_x, recv_count, handle, event, hook = \
+    buffer.low_latency_dispatch(hidden_states, topk_idx, num_max_dispatch_tokens_per_rank, num_experts,
+                               return_recv_hook=True)
+
+# Combine (支持重叠)
+combined_states, event_overlap, hook = \
+    buffer.low_latency_combine(recv_x, topk_idx, topk_weights, handle, return_recv_hook=True)
+```
+
+### 模式选择指南
+
+| 场景 | 推荐模式 | 原因 |
+|------|----------|------|
+| 大规模训练 | 普通内核 | 高吞吐量，适合大批量处理 |
+| 预填充推理 | 普通内核 | 平衡性能，支持变长输入 |
+| 解码推理 | 低延迟内核 | 极低延迟，支持 CUDA Graph |
+| 实时服务 | 低延迟内核 | 确定性延迟，可预测性能 |
+| 小批量处理 | 低延迟内核 | 优化小 batch 性能 |
+
+### 技术对比总结
+
+| 特性 | 普通内核 | 低延迟内核 |
+|------|----------|-------------|
+| **延迟** | 高 (需要 CPU 同步) | 低 (纯 GPU 操作) |
+| **吞吐量** | 高 | 中等 |
+| **CUDA Graph** | ❌ | ✅ |
+| **Batch Size** | 任意 | 小批量 (≤256) |
+| **缓冲区** | 动态分配 | 预分配固定大小 |
+| **通信协议** | NVLink + RDMA | 纯 RDMA |
+| **计算重叠** | 有限 | Hook-based 高级重叠 |
+| **QP 数量** | 基于 SM 数量 | 等于本地专家数 |
+
+---
+
+## 学习总结
+
+通过系统性的学习，我们已经深入理解了 DeepEP 项目：
+
+### 核心收获
+
+1. **架构理解**: 掌握了 DeepEP 的分层设计，从 Python API 到 CUDA 内核的完整架构
+
+2. **通信机制**: 深入理解了 NVLink + RDMA 的异构通信架构和两种通信模式的差异
+
+3. **性能优化**: 学习了 SM 控制、缓冲区管理、配置调优等关键优化技术
+
+4. **实际应用**: 通过 SGLang 集成案例，理解了 DeepEP 在生产环境中的应用模式
+
+### 技术亮点
+
+- **异构通信优化**: 巧妙结合 NVLink 和 RDMA 的优势
+- **低延迟设计**: 纯 RDMA + hook 机制实现通信计算重叠
+- **灵活模式**: 支持训练和推理的不同性能需求
+- **易用性**: 简洁的 Python API 封装复杂的底层实现
+
+### 学习建议
+
+1. **理论基础**: 先理解 MoE 和专家并行的基本概念
+2. **代码实践**: 从测试代码开始，逐步理解 API 使用
+3. **性能调优**: 学习配置选择和环境变量设置
+4. **生产应用**: 参考 SGLang 等项目的集成经验
+
+### 未来发展方向
+
+DeepEP 仍在快速发展中，值得关注的特性包括：
+- **TMA 指令支持**: 进一步提升内存访问效率
+- **多级缓存优化**: 更好的内存层次结构利用
+- **自适应算法**: 动态选择最优通信策略
+- **扩展通信原语**: 支持更多并行模式
+
+---
+
+## 参考资料
+
+### 官方资源
+- [DeepEP GitHub 仓库](https://github.com/deepseek-ai/DeepEP)
+- [DeepEP 文档](https://deepep.readthedocs.io/)
+- [DeepSeek-V3 论文](https://github.com/deepseek-ai/DeepSeek-V3)
+
+### 相关项目
+- [SGLang](https://github.com/sgl-project/sglang) - DeepEP 的主要集成项目
+- [vLLM](https://github.com/vllm-project/vllm) - 另一个支持 MoE 的推理引擎
+- [Megatron-LM](https://github.com/NVIDIA/Megatron-LM) - MoE 训练框架
+
+### 学习资料
+- [Mixture of Experts Explained](https://huggingface.co/blog/moe) - MoE 基础概念
+- [Expert Parallelism in Deep Learning](https://arxiv.org/abs/2312.04427) - 专家并行综述
+- [RDMA and GPUDirect](https://developer.nvidia.com/blog/gpudirect-rdma/) - GPU 通信技术
+
+---
+
+*作者：赵兆峰 | 学习时间：2025年1月 | 基于 DeepEP v1.0.0*
+
+*持续更新中...*
