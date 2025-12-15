@@ -1,0 +1,208 @@
+@startuml DeepEP软件架构类图
+
+title DeepEP软件架构类图
+
+package "Python层" as python_layer {
+    class Buffer {
+        + num_sms: int = 20
+        + rank: int
+        + group_size: int
+        + group: ProcessGroup
+        + num_nvl_bytes: int
+        + num_rdma_bytes: int
+        + low_latency_mode: bool
+        + runtime: deep_ep_cpp.Buffer
+        --
+        + __init__(group, num_nvl_bytes, num_rdma_bytes, ...)
+        + get_dispatch_layout(topk_idx, num_experts, ...)
+        + dispatch(x, handle, ...)
+        + combine(x, handle, ...)
+        + intranode_dispatch(...)
+        + intranode_combine(...)
+        + internode_dispatch(...)
+        + internode_combine(...)
+        + low_latency_dispatch(...)
+        + low_latency_combine(...)
+        + clean_low_latency_buffer(...)
+        + get_local_buffer_tensor(...)
+    }
+
+    class EventOverlap {
+        + event: EventHandle
+        --
+        + __init__(event)
+    }
+
+    class Config {
+        + num_sms: int
+        + num_qps: int
+        + max_blocks: int
+        + max_warps: int
+        + max_chunks: int
+        --
+        + Config(num_sms, num_qps, max_blocks, max_warps, max_chunks)
+    }
+}
+
+package "C++层" as cpp_layer {
+    class "deep_ep::Buffer" as CppBuffer {
+        - low_latency_buffer_idx: int
+        - low_latency_mode: bool
+        - num_nvl_bytes: int64_t
+        - buffer_ptrs: void*[NUM_MAX_NVL_PEERS]
+        - buffer_ptrs_gpu: void**
+        - num_rdma_bytes: int64_t
+        - rdma_buffer_ptr: void*
+        - enable_shrink: bool
+        - mask_buffer_ptr: int*
+        - sync_buffer_ptr: int*
+        - device_id: int
+        - num_device_sms: int
+        - rank, rdma_rank, nvl_rank: int
+        - num_ranks, num_rdma_ranks, num_nvl_ranks: int
+        - ipc_handles: MemHandle[NUM_MAX_NVL_PEERS]
+        - comm_stream: CUDAStream
+        - available: bool
+        - explicitly_destroy: bool
+        - destroyed: bool
+        - barrier_signal_ptrs: int*[NUM_MAX_NVL_PEERS]
+        - barrier_signal_ptrs_gpu: int**
+        - workspace: void*
+        - moe_recv_counter: volatile int*
+        - moe_recv_expert_counter: volatile int*
+        - moe_recv_rdma_counter: volatile int*
+        - shared_memory_allocator: SharedMemoryAllocator
+        --
+        + Buffer(rank, num_ranks, num_nvl_bytes, num_rdma_bytes, ...)
+        + ~Buffer()
+        + is_available(): bool
+        + is_internode_available(): bool
+        + get_num_rdma_ranks(): int
+        + get_rdma_rank(): int
+        + get_root_rdma_rank(global): int
+        + get_local_device_id(): int
+        + get_local_ipc_handle(): bytearray
+        + get_local_nvshmem_unique_id(): bytearray
+        + get_local_buffer_tensor(dtype, offset, use_rdma_buffer): Tensor
+        + get_comm_stream(): Stream
+        + sync(device_ids, handles, root_unique_id)
+        + destroy()
+        + get_dispatch_layout(topk_idx, num_experts, ...): tuple
+        + intranode_dispatch(x, x_scales, topk_idx, ...): tuple
+        + intranode_combine(x, topk_weights, bias_0, ...): tuple
+        + internode_dispatch(x, x_scales, topk_idx, ...): tuple
+        + internode_combine(x, topk_weights, bias_0, ...): tuple
+        + low_latency_dispatch(x, topk_idx, ...): tuple
+        + low_latency_combine(x, topk_idx, ...): tuple
+        + clean_low_latency_buffer(...)
+        + get_next_low_latency_combine_buffer(...): Tensor
+        + low_latency_update_mask_buffer(...)
+        + low_latency_query_mask_buffer(...)
+        + low_latency_clean_mask_buffer()
+    }
+
+    class SharedMemoryAllocator {
+        - use_fabric: bool
+        --
+        + SharedMemoryAllocator(use_fabric)
+        + malloc(ptr, size)
+        + free(ptr)
+        + get_mem_handle(mem_handle, ptr)
+        + open_mem_handle(ptr, mem_handle)
+        + close_mem_handle(ptr)
+    }
+
+    class MemHandle {
+        + inner: MemHandleInner
+        + size: size_t
+    }
+
+    class MemHandleInner {
+        + cuda_ipc_mem_handle: cudaIpcMemHandle_t
+        + cu_mem_fabric_handle: CUmemFabricHandle
+    }
+}
+
+package "CUDA内核层" as cuda_layer {
+    package "intranode" as intranode_pkg {
+        class IntranodeKernels {
+            + barrier(barrier_signal_ptrs, rank, num_ranks, stream)
+            + dispatch(x, x_scales, topk_idx, topk_weights, ...)
+            + combine(x, topk_weights, bias_0, bias_1, ...)
+        }
+    }
+
+    package "internode" as internode_pkg {
+        class InternodeKernels {
+            + get_unique_id(): vector<uint8_t>
+            + init(root_unique_id_val, rank, num_ranks, low_latency_mode): int
+            + alloc(size, alignment): void*
+            + free(ptr)
+            + barrier()
+            + finalize()
+            + dispatch(x, x_scales, topk_idx, topk_weights, ...)
+            + combine(x, topk_weights, bias_0, bias_1, ...)
+        }
+    }
+
+    package "layout" as layout_pkg {
+        class LayoutKernels {
+            + get_dispatch_layout(topk_idx, num_tokens_per_rank, ...)
+        }
+    }
+
+    package "low_latency" as low_latency_pkg {
+        class LowLatencyKernels {
+            + dispatch(x, topk_idx, ...)
+            + combine(x, topk_idx, topk_weights, ...)
+        }
+    }
+}
+
+package "通信模式" as comm_modes {
+    class IntranodeMode {
+        + 描述: 节点内NVLink高吞吐量all-to-all
+        + 适用场景: 单节点多GPU训练/推理
+        + 通信协议: NVLink
+        + 特点: 高带宽(153-158 GB/s)
+    }
+
+    class InternodeMode {
+        + 描述: 节点间RDMA+NVLink高吞吐量all-to-all
+        + 适用场景: 多节点训练prefilling
+        + 通信协议: RDMA + NVLink
+        + 特点: 非对称域带宽转发(43-58 GB/s)
+    }
+
+    class LowLatencyMode {
+        + 描述: 纯RDMA低延迟all-to-all
+        + 适用场景: 推理decoding
+        + 通信协议: RDMA (IBGDA)
+        + 特点: 低延迟(77-194 us), 支持hook重叠
+    }
+}
+
+' 关系定义
+Buffer *-- CppBuffer : 包含
+CppBuffer *-- SharedMemoryAllocator : 组合
+CppBuffer --> MemHandle : 使用
+
+Buffer --> IntranodeKernels : 调用节点内内核
+Buffer --> InternodeKernels : 调用节点间内核
+Buffer --> LayoutKernels : 调用布局内核
+Buffer --> LowLatencyKernels : 调用低延迟内核
+
+CppBuffer --> IntranodeKernels : 调用
+CppBuffer --> InternodeKernels : 调用
+CppBuffer --> LayoutKernels : 调用
+CppBuffer --> LowLatencyKernels : 调用
+
+IntranodeMode --> IntranodeKernels : 实现
+InternodeMode --> InternodeKernels : 实现
+LowLatencyMode --> LowLatencyKernels : 实现
+
+' 通信流
+note right of Buffer : dispatch() → 内核分发 → combine()
+note right of CppBuffer : 管理内存和同步
+
+@enduml

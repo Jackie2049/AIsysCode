@@ -1,0 +1,147 @@
+@startuml SGLang DeepEP 架构对比
+
+title SGLang DeepEP 架构对比：CUDA vs NPU 实现
+
+package "DeepEP (CUDA 实现)" as CUDA_DeepEP {
+    package "Python API" as CUDA_PyAPI {
+        class "Buffer" as CUDA_Buffer {
+            + intranode_dispatch()
+            + intranode_combine()
+            + internode_dispatch()
+            + internode_combine()
+            + low_latency_dispatch()
+            + low_latency_combine()
+            + fused_deep_moe()
+        }
+    }
+
+    package "C++ Core" as CUDA_CPP {
+        class "Buffer" as CUDA_CPP_Buffer {
+            - ep_comm: HcclComm
+            - device_id: int
+            + fused_deep_moe()
+            + dispatch()
+            + combine()
+        }
+
+        class "Config" as CUDA_Config {
+            + num_sms: int
+            + num_max_nvl_chunked_send_tokens: int
+            + num_max_nvl_chunked_recv_tokens: int
+            + num_max_rdma_chunked_send_tokens: int
+            + num_max_rdma_chunked_recv_tokens: int
+        }
+    }
+
+    package "CUDA Kernel" as CUDA_Kernel {
+        class "FusedDeepMoe" as CUDA_FusedKernel {
+            + fused_deep_moe_kernel()
+            + dispatch_kernel()
+            + combine_kernel()
+        }
+    }
+
+    CUDA_Buffer --> CUDA_CPP_Buffer : 调用
+    CUDA_CPP_Buffer --> CUDA_FusedKernel : 执行
+}
+
+package "DeepEP-Ascend (NPU 实现)" as NPU_DeepEP {
+    package "Python API" as NPU_PyAPI {
+        class "Buffer" as NPU_Buffer {
+            + intranode_dispatch()
+            + intranode_combine()
+            + internode_dispatch()
+            + internode_combine()
+            + low_latency_dispatch()
+            + low_latency_combine()
+            + fused_deep_moe()
+        }
+    }
+
+    package "C++ Core" as NPU_CPP {
+        class "Buffer" as NPU_CPP_Buffer {
+            - ep_comm: HcclComm
+            - device_id: int
+            + fused_deep_moe()
+            + dispatch()
+            + combine()
+        }
+
+        class "Config" as NPU_Config {
+            + num_sms: int
+            + num_max_nvl_chunked_send_tokens: int
+            + num_max_nvl_chunked_recv_tokens: int
+            + num_max_rdma_chunked_send_tokens: int
+            + num_max_rdma_chunked_recv_tokens: int
+        }
+    }
+
+    package "昇腾 NPU Kernel" as NPU_Kernel {
+        package "op_host" as NPU_Host {
+            class "FusedDeepMoe" as NPU_FusedHost {
+                + Input/Output定义
+                + 算子规格声明
+                + 通信配置 (HCCL/RDMA)
+            }
+        }
+
+        package "op_kernel" as NPU_Device {
+            class "FusedDeepMoe" as NPU_FusedKernel {
+                + __global__ __aicore__ fused_deep_moe()
+                + CatLass 计算库
+                + SwiGLU 激活
+                + 量化/反量化
+            }
+        }
+    }
+
+    NPU_Buffer --> NPU_CPP_Buffer : 调用
+    NPU_CPP_Buffer --> NPU_FusedHost : 算子定义
+    NPU_FusedHost --> NPU_FusedKernel : AI Core 执行
+}
+
+package "SGLang 集成层" as SGLang {
+    package "SGLang 主仓" as SGLang_Core {
+        class "NpuFuseEPDispatcher" as NPU_Dispatcher {
+            + dispatch() -> DeepEP.fused_deep_moe()
+            + 权重传递
+            + 结果聚合
+        }
+
+        class "NpuFuseEPMoE" as NPU_MoE {
+            + forward() -> 端到端融合
+            + 权重预处理
+            + 量化支持
+        }
+    }
+
+    NPU_Dispatcher --> NPU_Buffer : 调用 DeepEP
+    NPU_MoE --> NPU_Dispatcher : 使用
+}
+
+note right of CUDA_DeepEP : 基于 CUDA/HCCL 的 GPU 实现\n支持 NVIDIA GPU 集群
+note right of NPU_DeepEP : 基于昇腾 NPU 的对应实现\n支持 Atlas A2/A3 系列
+
+note as CommonAPI
+    统一的 Python API：
+    - Buffer 类接口完全一致
+    - fused_deep_moe() 方法签名相同
+    - 通信模式 (intranode/internode) 相同
+    - 低延迟模式支持
+end note
+
+CUDA_Buffer .[#blue]. CommonAPI
+NPU_Buffer .[#blue]. CommonAPI
+
+note as KeyDiff
+    核心差异：
+    1. 硬件后端：CUDA vs 昇腾 NPU
+    2. 通信协议：NVLink vs HCCS/RDMA
+    3. 算子实现：CUDA Kernel vs AI Core Kernel
+    4. 计算库：cuBLAS vs CatLass
+end note
+
+SGLang_Core --> CUDA_DeepEP : 可选 CUDA 后端
+SGLang_Core --> NPU_DeepEP : 昇腾 NPU 后端
+
+@enduml

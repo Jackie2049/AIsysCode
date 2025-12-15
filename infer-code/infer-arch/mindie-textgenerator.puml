@@ -1,0 +1,673 @@
+@startuml MindIE Text Generator Class Diagram
+
+title MindIE Text Generator 核心架构类图
+
+class Generator {
+    +model_config: dict
+    +cpu_mem: int
+    +npu_mem: int
+    +block_size: int
+    +max_seq_len: int
+    +max_batch_size: int
+    -pd_config: PDModelConfig
+    -generator_backend: GeneratorBackend
+    -sampler: Sampler
+    -model_wrapper: ModelWrapper
+    -tokenizer: Tokenizer
+    -kvcache_settings: KVCacheSettings
+    -infer_context: TGInferContextStore 推理上下文
+    -output_filter: OutputFilter
+    -plugin: Plugin
+    -plugin_manager: PluginManager
+    +__init__(model_config)
+    +generate_token(input_metadata): GenerationOutput
+    +generate(requests, is_prefill): GenerationOutput
+    +prefill(requests): GenerationOutput
+    +decode(requests): GenerationOutput
+    +warm_up(): KVCacheSettings
+    +clear_cache(sequence_ids)
+    +load_lora(lora_name, lora_path)
+    +unload_lora(lora_name)
+}
+
+class PDInterface {
+    +pd_config: PDModelConfig
+    +separate_deployment_worker: SeparateDeploymentWorker
+    +device_inited: bool
+    +input_metadata_queue: Queue
+    +dst_block_table: list
+    +link(**kwargs): List[Tuple[str, ErrorCode]]
+    +unlink(remote_cluster_id): Union[MindieLlmStatusCode, ErrorCode]
+    +switch_role(role): void
+    +pull_kv(input_metadata, p_d_infos): Tuple
+    +_init_sepd_engine(): None
+}
+
+class PDModelConfig {
+    +model_role: str
+    +local_cluster_id: int
+    +local_device_ip: str
+    +local_logic_device_id: int
+    +local_physical_device_id: int
+    +remote_device_ips: list
+    +local_super_pod_id: int
+    +local_super_device_id: int
+    +kv_trans_timeout: int
+    +kv_rdma_sl: int
+    +kv_rdma_tc: int
+    +kv_link_timeout: int
+    +__init__(config: Dict[str, Any])
+}
+
+Generator --|> PDInterface : 继承
+
+class GeneratorBackend {
+    +backend_type: str
+    +rank: int
+    +world_size: int
+    +npu_device_id: int
+    +model_wrapper: ModelWrapper
+    +config: Config
+    +model_info: ModelInfo
+    +sampler: Sampler
+    +tokenizer: Tokenizer
+    +max_position_embeddings: int
+    +vocab_size: int
+    +enable_dap: bool
+    +cache_pool: CachePool
+    +kv_pool_backend: str
+    +kv_pool_config_path: str
+    +__init__(model_config)
+    +forward(model_inputs, **kwargs): Any
+    +sample(logits, sampling_metadata): SamplingOutput
+    +_warm_up(model_inputs, **kwargs): None
+    +configure_sampler(sampling_metadata)
+    +init_sampler(eos_token_id)
+    +update_cache_policy(kvcache_settings, separate_deployment_worker)
+    +execute_recover_command(command): dict
+}
+
+Generator --> GeneratorBackend : 组合
+
+class PluginManager {
+    +generator_backend: GeneratorBackend
+    +kvcache_settings: KVCacheSettings
+    +infer_context: TGInferContextStore
+    +output_filter: OutputFilter
+    +plugin_list: list
+    +plugin_data_param: PluginDataParam
+    +async_inference: bool
+    +max_generated_tokens: int
+    +input_queue: Queue
+    +output_queue: Queue
+    +forward_thread: Thread
+    +last_sequence_ids: np.ndarray
+    +is_inference_pause: bool
+    +__init__(generator_backend, kvcache_settings, infer_context, output_filter, is_mix_model, plugin_list, model_role, **kwargs)
+    +initialize()
+    +generate_token(input_metadata): GenerationOutput
+    +generate_token_async(input_metadata): GenerationOutput
+    +preprocess(input_metadata, hit_mask): Tuple
+    +postprocess(cache_ids, input_metadata, result, sampling_metadata, sampling_output): GenerationOutput
+    +model_inputs_update_manager(model_inputs, input_metadata, sampling_metadata, cache_ids, **kwargs): Tuple
+    +sample_preprocess_manager(logits, result, sampling_metadata, input_metadata): np.ndarray
+    +plugin_verify_manager(sampling_output, cache_ids, result)
+    +plugin_cache_update_manager(cache_ids, sampling_output, la_cache_input, is_prefill)
+    +plugin_cache_clear_manager(cache_ids, finish_reason)
+}
+
+Generator --> PluginManager : 组合
+
+class Plugin {
+    +pad_token_id: int
+    +__init__()
+    +reshape_speculative_outputs(sampling_output, next_tokens_indices, num_new_tokens): None
+    +model_inputs_update(model_inputs, input_metadata, sampling_metadata, cache_ids, input_len_mask, **kwargs)
+    +sample_preprocess(logits, result, sampling_metadata, input_metadata)
+    +plugin_verify(sampling_output, cache_ids, result)
+    +plugin_cache_update(cache_ids, sampling_output, la_cache_input, is_prefill)
+    +plugin_cache_clear(cache_ids, finish_reason)
+}
+
+PluginManager --> Plugin : 管理
+
+class Sampler {
+    +backend_type: str
+    +npu_id: int
+    +num_threads: int
+    +rank: int
+    +splitfuse_enabled: bool
+    +handling_policy: dict
+    +selection_policy: dict
+    +handler_mapping: dict
+    +handler_params: HandlerParams
+    +handlers: LogitsHandlerList
+    +selectors: list
+    +selector: TokenSelector
+    +fusion_sampling: bool
+    +need_configuring: bool
+    +__call__(batch_logits, sampling_metadata): SamplingOutput
+    +configure(sampling_metadata)
+    +clear_cache(sequence_ids)
+    +initialize(device, eos_token_id)
+    +switch_handlers(sampling_metadata)
+    +switch_selector(sampling_metadata)
+}
+
+GeneratorBackend --> Sampler : 组合
+
+class KVCachePool {
+    缓存池管理器（原来叫CachePool）
+    +kvcache_settings: KVCacheSettings
+    +device: torch.device
+    +npu_cache: List[Tuple[torch.Tensor, torch.Tensor]]
+    +cpu_cache: List[Tuple[torch.Tensor, torch.Tensor]]
+    +npu_blocks_addrs: List
+    +cpu_blocks_addrs: List
+    +k_blocks_addrs: List
+    +v_blocks_addrs: List
+    +k_blocks_quant_addrs: List
+    +swapper: _Swapper
+    +swap_kvcache_method: Callable
+    +use_mb_swapper: bool
+    +acl_format: int
+    +total_h2d_swap_count: int
+    +total_d2h_swap_count: int
+    +enable_kv_pool: bool
+    +__init__(kvcache_settings, device, enable_kv_pool)
+    +allocate_npu_kvcache(): None
+    +allocate_cpu_kvcache(): None
+    +sync_swap_mb(swap_decision): None
+    +sync_swap_base(swap_decision): None
+    +get_npu_blocks_addrs(): List
+    +swap_out_blocks(swap_decision): None
+    +swap_in_blocks(swap_decision): None
+}
+
+GeneratorBackend --> KVCachePool : 组合
+
+note right of KVCachePool
+    KV缓存池管理器
+    管理物理KV缓存分配
+    支持CPU/NPU缓存交换
+    提供内存桥和基础交换功能
+    替代了原来的CacheManager概念
+end note
+
+class TGInferContextStore {
+    推理上下文管理（之前叫做InputManager）
+    +kvcache_settings: KVCacheSettings
+    +cache_config: CacheConfig
+    +context_params: ContextParams
+    +device: torch.device
+    +block_size: int
+    +last_sampling_metadata: RequestsSamplingCache 采样数据
+    +spcp_parallel_info: SpCpParallelInfo
+    +aborted_context_handles: list
+    +_batch_context: BatchContext 上下文
+    +__init__(kvcache_settings, batch_context_config, spcp_parallel_info, device, context_params, position_ids_gen_func)
+    +get_batch_context_handles(metadata): np.ndarray
+    +compose_model_inputs(metadata, context_handles, **kwargs): Tuple[ModelInput, SamplingMetadata, trace_ids] 拼接推理上下文获得ModelInputs/SamplingMetadata等输入
+    +clear_context_when_exception(sequence_ids)
+    +clear_context_when_finished(sequence_ids, cache_ids)
+    +update_context(cache_ids, filtered_indices, metadata, sampling_output): Tuple
+    +fork_context(sampling_output): np.ndarray
+    +get_output_len_count(cache_ids): List[int]
+    +set_all_once_end_flags(value)
+    +get_once_end_flag(cache_ids): np.ndarray
+    +set_once_end_flag(cache_ids, value)
+    +clear_aborted_context_handles()
+}
+
+Generator --> TGInferContextStore : 组合
+
+class InputMetadata {
+    +batch_size: int
+    +batch_request_ids: np.ndarray
+    +batch_sequence_ids: List[np.ndarray]
+    +batch_max_output_lens: np.ndarray
+    +block_tables: np.ndarray
+    +reserved_sequence_ids: List[np.ndarray]
+    +has_sampling: bool
+    +is_prefill: bool
+    +max_block_size: int
+    +num_npu_blocks: int
+    +batch_best_of: Optional[np.ndarray]
+    +batch_n: Optional[np.ndarray]
+    +batch_use_beam_search: Optional[np.ndarray]
+    +adapter_ids: Optional[List[Optional[str]]]
+    +batch_ignore_eos: Optional[np.ndarray]
+    +batch_include_stop: Optional[np.ndarray]
+    +batch_logprobs: Optional[np.ndarray]
+    +batch_seeds: Optional[np.ndarray]
+    +batch_skip_special_tokens: Optional[np.ndarray]
+    +batch_stop_strings: Optional[List[Optional[List[str]]]]
+    +batch_stop_token_ids: Optional[List]
+    +input_ids: Optional[np.ndarray]
+    +total_seq_num: Optional[int]
+    +trace_ids: Optional[List[Any]]
+    +simulator_ids: Optional[List[Any]]
+    +batch_tools: Optional[List[Any]]
+    +batch_tool_choice: Optional[List[Any]]
+    +computed_blocks: Optional[np.ndarray]
+    +remote_computed_blocks: Optional[np.ndarray]
+    +batch_computed_block_order: Optional[List[List[Any]]]
+    +mix_decode_bs: int
+    +split_start_position: Optional[np.ndarray]
+    +split_end_position: Optional[np.ndarray]
+    +batch_last_prompt: Optional[np.ndarray]
+    +batch_is_prefill: Optional[np.ndarray]
+    +batch_dp_rank_ids: Optional[np.ndarray]
+    +sp_tokens: Optional[np.ndarray]
+    +sp_rank_id: Optional[np.ndarray]
+    +is_append_block: Optional[np.ndarray]
+    +block_rank_id: Optional[np.ndarray]
+    +prefill_block_rank_id: Optional[np.ndarray]
+    +all_sequence_ids: Optional[npt.NDArray[np.int64]]
+    +batch_block_tables: Optional[np.ndarray]
+    +max_seq_len: Optional[int]
+    +max_batch_size: Optional[int]
+    +decoder_batch_size: Optional[int]
+    +is_dummy_batch: Optional[bool]
+    +seq_lens: Optional[List[List[int]]]
+    +layerwise_disaggregated_exe_stage: LwdMetadata
+    +__post_init__()
+    +from_requests(llm_requests, block_tables, is_prefill, max_block_size): InputMetadata
+}
+
+class GenerationOutput {
+    +sequence_ids: np.ndarray
+    +parent_sequence_ids: np.ndarray
+    +group_indices: List[Tuple[int, int]]
+    +token_ids: Optional[np.ndarray]
+    +logprobs: Optional[np.ndarray]
+    +top_token_ids: Optional[np.ndarray]
+    +top_logprobs: Optional[np.ndarray]
+    +num_new_tokens: Optional[np.ndarray]
+    +num_top_tokens: Optional[np.ndarray]
+    +cumulative_logprobs: Optional[np.ndarray]
+    +finish_reason: Optional[np.ndarray]
+    +truncation_indices: Optional[np.ndarray]
+    +current_token_indices: Optional[List[int]]
+    +eos_info: Optional[np.ndarray]
+    +trace_ids: Optional[List[Any]]
+    +simulator_ids: Optional[List[Any]]
+    +make_empty(): GenerationOutput
+    +collate(): None
+    +fill_dummy(input_metadata, max_generated_tokens): None
+    +remove(removed_sequence_ids): None
+}
+
+class KVCacheSettings {
+    +rank: int
+    +model_info: ModelInfo
+    +cpu_mem: int
+    +npu_mem: int
+    +block_size: int
+    +backend_type: str
+    +separate_deployment: bool
+    +num_speculative_tokens: int
+    +num_layers: int
+    +num_npu_blocks: int
+    +num_cpu_blocks: int
+    +num_blocks: int
+    +k_head_size: int
+    +v_head_size: int
+    +k_block_shape: Tuple
+    +v_block_shape: Tuple
+    +dtype_str: str
+    +dtype: torch.dtype
+    +__init__(rank, model_info, cpu_mem, npu_mem, block_size, backend_type, separate_deployment, num_speculative_tokens)
+    +calc_npu_mem_needed(): int
+    +calc_cpu_mem_needed(): int
+    +dtype_to_str(backend_type, dtype): str
+}
+
+Generator --> KVCacheSettings : 组合
+
+class CacheConfig {
+    +ignore_eos: bool
+    +max_block_size: int
+    +max_gen_len: int
+    +max_seq_len: int
+    +model_wrapper_config: Config
+    +rank: int
+    +tokenizer_sliding_window_size: int
+    +vocab_size: int
+    +eos_token_id: Union[int, List[int]]
+    +pad_token_id: int
+    +bos_token_id: int
+    +cache_size: int
+    +__init__(ignore_eos, max_block_size, max_gen_len, max_seq_len, model_wrapper_config, rank, tokenizer_sliding_window_size, vocab_size)
+    +set_eos_token_id(eos_token_id)
+    +set_pad_token_id(pad_token_id)
+    +set_bos_token_id(bos_token_id)
+}
+
+TGInferContextStore --> CacheConfig : 组合
+
+class ContextParams {
+    +is_separated_pd: bool
+    +num_speculative_tokens: int
+    +hidden_size: int
+    +dtype: torch.dtype
+    +enable_mtp: bool
+    +async_infer: bool
+    +distributed_enable: bool
+    +max_generated_tokens: int
+    +backend_type: BackendType
+    +layerwise_disaggregated: bool
+    +layerwise_disaggregated_role_type: str
+}
+
+TGInferContextStore --> ContextParams : 组合
+
+class RequestsSamplingCache {
+    +cached_sequence_ids: np.ndarray
+    +sampling_metadata: SamplingMetadata
+    +__init__()
+    +get_from_cache(sequence_ids): SamplingMetadata
+    +add_to_cache(sequence_ids, sampling_metadata): None
+    +clear(): None
+}
+
+TGInferContextStore --> RequestsSamplingCache : 组合
+
+note right of RequestsSamplingCache
+    采样元数据缓存
+    避免重复构建采样参数
+    提高连续推理性能
+end note
+
+class BatchContext {
+    上下文模块
+    +kvcache_settings: KVCacheSettings
+    +kv_slots: np.ndarray  KV缓存槽位映射
+    +sequence_context_slot_map: dict 序列ID到上下文槽位的映射
+    +all_ndarray_context: NdarrayContext
+    +batch_context_config: CacheConfig
+    +spcp_parallel_info: SpCpParallelInfo 并行信息
+    +context_params: ContextParams 运行参数上下文
+    +default_sampling_params: np.ndarray
+    +all_dict_context: DictContext
+    +device: torch.device
+    +to_tensor: Callable
+    +position_ids_gen_func: Callable
+    +__init__(kvcache_settings, context_params, batch_context_config, spcp_parallel_info, device, position_ids_gen_func)
+    +get_context_slot(sequence_id, is_prefill): int 分配上下文槽位
+    +pop_context_handles(sequence_ids): List[int]
+    +clear_context_by_handles(context_handles)
+    +allocate_context_slot(sequence_id): int
+    +join_context(context_handles, metadata, hit_mask): Tuple 连接上下文
+    +block_to_slots(block_id, slot_offset_in_block): np.ndarray
+    +block_table_to_slots(block_table): np.ndarray
+    +build_sampling_meta(context_handles, metadata, is_prefill): SamplingMetadata
+    +sync_sampling_token_ids(context_handles, sampling_metadata, max_seq_len)
+    +get_context_handles_from_sequences(sequence_ids): List[int]
+}
+
+TGInferContextStore --> BatchContext : 组合
+
+class NdarrayContext {
+    +context_params: ContextParams
+    +default_sampling_params: np.ndarray
+    +capacity: int
+    +pool: array.array  空闲槽位池
+    +cache_config: CacheConfig
+    +last_input_ids: np.ndarray
+    +last_position_ids: np.ndarray
+    +seq_lens: np.ndarray
+    +cpu_cached_seq_idx: np.ndarray
+    +output_len_count: np.ndarray
+    +used_block_idx: np.ndarray
+    +used_block_offset: np.ndarray
+    +cumulative_logprobs: np.ndarray
+    +num_top_tokens: np.ndarray
+    +all_input_ids: np.ndarray
+    +all_output_ids: np.ndarray
+    +once_end_flags: np.ndarray
+    +sampling_params: np.ndarray
+    +seeds: np.ndarray
+    +best_of: np.ndarray
+    +n: np.ndarray
+    +use_beam_search: np.ndarray
+    +ignore_eos: np.ndarray
+    +include_stop: np.ndarray
+    +skip_special_tokens: np.ndarray
+    +base_capacity: int
+    +mtp_last_slots: np.ndarray
+    +mtp_last_token_num: np.ndarray
+    +mtp_hidden_states: np.ndarray
+    +spcp_parallel_info: SpCpParallelInfo
+    +mtp_last_rank: np.ndarray
+    +mtp_seq_block_rank_id: np.ndarray
+    +__init__(context_params, default_sampling_params, cache_config, spcp_parallel_info, capacity)
+    +clear_context(context_handles)
+    +allocate_slot(): int
+    +deallocate_slot(slot_idx): None
+}
+
+BatchContext --> NdarrayContext : 组合
+
+class DictContext {
+    +stopping_criteria: dict
+    +string_stopping_criteria: dict
+    +output_texts: dict
+    +trace_ids: dict
+    +lora_adapter_id: dict
+    +__init__()
+    +add_context(context_handles, metadata, **kwargs)
+    +clear_context(context_handles)
+    +clear_single_context(context_handle): None
+    +reset_all_context()
+    +append_and_return_output_text(context_handle, new_token): str
+    +is_empty_stopping_criteria(): bool
+    +get_stopping_criteria(context_handles): List
+    +is_empty_string_stopping_criteria(): bool
+    +get_string_stopping_criteria(context_handles): List
+    +get_trace_ids(context_handles): List
+}
+
+BatchContext --> DictContext : 组合
+
+note right of BatchContext
+    BatchContext核心模块详解
+    === 核心成员详解 ===
+
+    1. kv_slots: np.ndarray (KV缓存槽位映射)
+       - 二维数组，形状为[num_npu_blocks, block_size]
+       - 每个元素表示KV缓存中的具体槽位位置
+       - 原来CacheManager.slots的核心功能
+       - 支持块到槽位的快速映射
+
+    2. sequence_context_slot_map: dict (序列上下文映射)
+       - 键：序列ID，值：上下文槽位索引
+       - 维护序列到上下文的映射关系
+       - 支持快速查找和分配上下文
+
+    3. all_ndarray_context: NdarrayContext (数组上下文管理)
+       - 管理所有数组类型的上下文数据
+       - 包括采样参数、输入输出IDs、位置信息等
+       - 提供上下文的分配、更新和清理功能
+
+    4. all_dict_context: DictContext (字典上下文管理)
+       - 管理字典类型的上下文数据
+       - 包括停止条件、输出文本、追踪ID、LoRA适配器等
+       - 支持上下文的添加、查询和清理
+
+    5. kvcache_settings: KVCacheSettings (缓存配置)
+       - KV缓存的配置信息和参数
+       - 确定块大小、数据类型、内存布局等
+
+    6. context_params: ContextParams (运行参数)
+       - 推理运行时的各种控制参数
+       - 异步推理、并行策略、优化开关等
+
+    7. batch_context_config: CacheConfig (批处理配置)
+       - 批处理相关的配置参数
+       - EOS token、停止条件、滑动窗口等
+
+    8. spcp_parallel_info: SpCpParallelInfo (并行信息)
+       - 序列并行和上下文并行的配置信息
+       - 支持SP/CP策略的块表分片
+
+    9. device: torch.device (计算设备)
+       - 上下文操作的计算设备绑定
+       - 指导tensor操作和内存分配
+
+    10. to_tensor: Callable (张量化函数)
+        - 根据后端类型选择合适的张量化方法
+        - ATB使用torch，MindSpore使用ms.Tensor
+
+    === 核心工作机制 ===
+    上下文分配: get_context_slot() → allocate_context_slot()
+    上下文连接: join_context() → 计算块索引和槽位映射
+    采样构建: build_sampling_meta() → 组装采样参数
+    状态同步: sync_sampling_token_ids() → 更新token状态
+end note
+
+class OutputFilter {
+    +cache_config: CacheConfig
+    +infer_context: TGInferContextStore
+    +tokenizer: Tokenizer
+    +async_inference: bool
+    +__init__(cache_config, infer_context, tokenizer, async_inference)
+    +filter_finished_sequences(cache_ids, input_metadata, sampling_output): Tuple
+}
+
+Generator --> OutputFilter : 组合
+
+class Request {
+    +req_id: Any
+    +max_new_tokens: int
+    +sequences: Dict[int, Sequence]
+    +sampling_params: List[SamplingParam]
+    +seed: Optional[int]
+    +best_of: Optional[int]
+    +n: Optional[int]
+    +use_beam_search: bool
+    +ignore_eos: bool
+    +include_stop_str_in_output: bool
+    +skip_special_tokens: bool
+    +stop_strings: Optional[List[str]]
+    +stop_token_ids: Optional[List]
+    +has_sampling: bool
+    +has_logprobs: bool
+    +input_ids: np.ndarray
+    +adapter_id: Optional[str]
+    +dp_rank_id: int
+    +last_prompt: Optional[str]
+    +split_start_position: Optional[int]
+    +split_end_position: Optional[int]
+    +block_tables: np.ndarray
+    +sp_tokens: Optional[np.ndarray]
+    +sp_rank_id: Optional[int]
+    +from_warmup(input_len, output_len, topk_size, enable_warmup_with_sampling): Request
+}
+
+class SamplingOutput {
+    +sequence_ids: np.ndarray
+    +parent_sequence_ids: np.ndarray
+    +group_indices: List[Tuple[int, int]]
+    +token_ids: np.ndarray
+    +logprobs: np.ndarray
+    +top_token_ids: np.ndarray
+    +top_logprobs: np.ndarray
+    +num_new_tokens: np.ndarray
+    +num_top_tokens: Optional[np.ndarray]
+    +cumulative_logprobs: np.ndarray
+    +seeds: Optional[np.ndarray]
+}
+
+note right of Generator
+    核心接口类，负责管理整个推理流程
+    集成了后端适配器、插件系统、采样器等组件
+end note
+
+note right of GeneratorBackend
+    后端适配器基类
+    支持ATB、MindSpore等不同后端框架
+    负责模型前向传播和采样
+end note
+
+note right of PluginManager
+    插件管理器
+    管理各种推理优化插件
+    支持异步推理、多线程等特性
+end note
+
+note right of TGInferContextStore
+    推理上下文管理器（TGInferContextStore）
+    === 核心成员详解 ===
+
+    1. _batch_context: BatchContext
+       - 批处理上下文的核心执行引擎
+       - 负责上下文分配、连接、状态同步
+       - 管理KV槽位映射和序列上下文映射
+
+    2. kvcache_settings: KVCacheSettings
+       - KV缓存配置和设置
+       - 确定内存布局、块大小、数据类型
+       - 支持分离部署的KV缓存管理
+
+    3. last_sampling_metadata: RequestsSamplingCache
+       - 采样元数据缓存，避免重复构建采样参数
+       - 缓存SamplingMetadata以提高连续推理性能
+       - 通过序列ID匹配确保缓存有效性
+
+    4. spcp_parallel_info: SpCpParallelInfo
+       - SP(Sequence Parallelism)和CP(Context Parallelism)配置
+       - 支持长序列分片和大上下文并行计算
+       - 根据并行策略分片块表
+
+    5. context_params: ContextParams
+       - 上下文运行参数配置
+       - 包含异步推理、分布式、MTP等开关
+       - 控制各种推理优化特性的启用
+
+    6. cache_config: CacheConfig
+       - 缓存配置参数
+       - EOS token、停止条件、滑动窗口等设置
+       - 限制最大序列长度和生成长度
+
+    7. device: torch.device
+       - 计算设备绑定
+       - 指定上下文操作的计算设备
+       - 指导内存分配和数据传输
+
+    8. aborted_context_handles: List
+       - 已中止上下文句柄列表
+       - 异步推理中的延迟清理机制
+       - 防止内存泄漏，确保资源正确释放
+
+    === 工作流程 ===
+    Prefill阶段: get_batch_context_handles → compose_model_inputs
+    Decode阶段: get_batch_context_handles → compose_model_inputs → 复用缓存
+    清理阶段: update_context → clear_context_when_finished/aborted
+end note
+
+note right of Sampler
+    采样器
+    负责token选择和后处理
+    支持贪婪采样、多项式采样、束搜索等
+end note
+
+note bottom of Plugin
+    插件基类
+    各种推理策略的抽象接口
+    包括LA、MTP、SplitFuse等插件
+end note
+
+note bottom of InputMetadata
+    输入元数据
+    包含批处理的所有输入信息
+    管理序列、块表、采样参数等
+end note
+
+note bottom of GenerationOutput
+    输出数据结构
+    包含生成的token和相关信息
+    支持logprobs、top-k等输出
+end note
+
+@enduml

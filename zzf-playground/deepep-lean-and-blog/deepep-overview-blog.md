@@ -1,8 +1,243 @@
 # DeepEP
 
+## 背景知识：专家并行（Expert Parallel）
+
+专家并行（Expert Parallelism，简称EP）是一种**模型并行策略**，将MoE模型中的不同专家分布在不同的GPU上。
+
+### EP的核心工作流程
+
+1. **Dispatch阶段**: 将输入tokens根据路由决策分发到对应的专家GPU
+2. **Compute阶段**: 各GPU上的专家独立处理分配给自己的tokens
+3. **Combine阶段**: 将各专家的输出聚合回原始的token顺序
+
+```python
+# EP的基本工作流程
+tokens → [路由决策] → dispatch → [专家计算] → combine → output_tokens
+```
+
+### EP与传统并行策略的对比
+
+| 并行策略 | 粒度 | 通信模式 | 适用场景 |
+|---------|------|---------|---------|
+| **Data Parallel (DP)** | Sample级别 | AllReduce | 通用模型，小规模 |
+| **Tensor Parallel (TP)** | Tensor级别 | AllReduce | Transformer层，大模型 |
+| **Pipeline Parallel (PP)** | Layer级别 | P2P通信 | 超大模型，序列模型 |
+| **Expert Parallel (EP)** | Expert级别 | All-to-All | MoE模型，大规模稀疏模型 |
+
+### EP的关键特性
+
+- **内存效率**: 只加载活跃的专家，节省显存
+- **计算效率**: 不同专家可以并行计算
+- **扩展性**: 可以轻松扩展到数千个专家
+
+### EP的通信需求
+
+**EP的核心在于复杂的all-to-all通信模式**：
+- 每个token可能需要发送到多个专家
+- 每个专家需要接收来自多个GPU的tokens
+- 需要高效的all-to-all通信来支持这种多对多映射
+
+## DeepEP核心概念
+
+在深入了解DeepEP架构之前，让我们先掌握几个核心概念，这些概念是理解DeepEP设计的关键。
+
+### 1. Buffer（通信缓冲区）
+
+想象一下，你要去邮局寄送一批包裹给全国各地的朋友。**Buffer 就像是邮局的"分拣中心"**，它负责管理所有的包裹（数据）、选择运输方式（通信协议）、协调配送流程。
+
+#### 从生活场景理解Buffer
+
+**场景1：传统快递公司**
+- 你把包裹交给快递员
+- 快递员把包裹运到分拣中心
+- 分拣中心把包裹分类装车
+- 不同地区的卡车把包裹送到目的地
+
+**场景2：现代化物流仓库（Buffer的概念）**
+- 所有货物预先存放在仓库的固定位置
+- 仓库管理系统知道每个货物的位置和目的地
+- 货物直接从仓库发往目的地，无需额外搬运
+- 整个过程高度自动化和优化
+
+#### Buffer的本质：预分配的"高速缓存仓库"
+
+**Buffer 其实就是一块预先分配好的GPU内存**，专门用来存放EP通信过程中的数据。它就像一个智能仓库：
+
+1. **仓库空间划分**：
+   - **NVLink区域**：快速存取区（就像仓库内的传送带）
+   - **RDMA区域**：远程配送区（就像连接其他仓库的高速公路）
+
+2. **智能管理**：
+   - 自动判断使用哪条"运输路线"
+   - 记住每个包裹的位置和去向
+   - 协调多辆"卡车"的同时配送
+
+#### 为什么需要Buffer？
+
+**传统通信的问题**：
+```python
+# 每次通信都要临时分配内存
+def traditional_communication():
+    # 1. 申请临时内存
+    temp_buffer = torch.empty_like(x)
+
+    # 2. 拷贝数据到临时缓冲区
+    temp_buffer.copy_(x)
+
+    # 3. 进行通信
+    communicate(temp_buffer)
+
+    # 4. 释放临时内存
+    del temp_buffer
+```
+
+**Buffer的方式**：
+```python
+# 预先分配好缓冲区，重复使用
+buffer = Buffer(num_nvl_bytes=1GB, num_rdma_bytes=2GB)
+
+# 直接使用预分配的缓冲区
+recv_x = buffer.dispatch(x)  # 数据直接放进"仓库"
+final_x = buffer.combine(recv_x)  # 从"仓库"直接取出
+```
+
+#### Buffer的核心特性
+
+1. **预分配策略**：
+   - 通信前就把内存准备好
+   - 避免运行时的内存分配开销
+
+2. **智能路由**：
+   ```python
+   # Buffer自动选择最佳通信路径
+   if 单节点内通信:
+       使用NVLink高速通道
+   elif 多节点间通信:
+       使用RDMA远程传输
+   else:
+       使用低延迟专用通道
+   ```
+
+3. **状态记忆**：
+   - 记住通信的配置和参数
+   - 缓存通信布局，避免重复计算
+
+#### 实际工作流程
+
+```python
+# 第1步：创建Buffer仓库
+buffer = Buffer(
+    group=dist.group.WORLD,        # 指定哪些GPU可以"互通有无"
+    num_nvl_bytes=1024**3,         # 分配1GB的"高速传送带"区域
+    num_rdma_bytes=2*1024**3       # 分配2GB的"远程公路"区域
+)
+
+# 第2步：初始化仓库（建立连接）
+# Buffer自动：
+# - 连接所有GPU
+# - 建立内存共享
+# - 准备通信通道
+
+# 第3步：使用仓库进行通信
+tokens, handle, event = buffer.dispatch(
+    x=tokens,                     # 把数据放进仓库
+    topk_idx=expert_choices       # 告诉仓库每个包裹的去向
+)
+
+# 第4步：从仓库取回结果
+final_tokens, event = buffer.combine(
+    tokens,                       # 专家处理后的数据
+    handle                        # 仓库记住的配送路线
+)
+```
+
+**总结**：Buffer = 智能物流仓库 + 通信调度中心 + 内存管理器。它让复杂的多GPU通信变得像使用快递柜一样简单高效。
+
+### 2. 零拷贝通信（Zero-Copy Communication）
+
+**零拷贝通信是指数据在内存中传输时避免不必要的拷贝操作**，直接在源地址和目标地址之间进行数据传输。
+
+#### 传统通信 vs 零拷贝通信
+
+**传统通信流程**：
+```
+CPU内存 → 拷贝到GPU缓冲区 → GPU通信 → 拷贝回CPU内存
+     ↓            ↓            ↓            ↓
+  用户数据 → 通信缓冲区 → 通信缓冲区 → 结果数据
+```
+
+**零拷贝通信流程**：
+```
+用户数据 → 直接映射到通信缓冲区 → GPU通信 → 直接使用结果
+     ↓                ↓                ↓            ↓
+   源地址 →     内存映射 →        通信操作 →    目标地址
+```
+
+#### DeepEP中的零拷贝优化
+
+1. **内存预分配**: 通信缓冲区预先分配，避免运行时内存分配开销
+2. **地址映射**: 通过IPC/NVSHMEM将远程GPU内存映射到本地地址空间
+3. **直接访问**: 数据直接在通信缓冲区中处理，无需额外的拷贝操作
+
+#### 性能优势
+
+- **降低延迟**: 减少内存拷贝时间
+- **节省带宽**: 避免重复的数据传输
+- **减少内存压力**: 复用通信缓冲区
+
+### 3. 通信模式（Communication Modes）
+
+DeepEP支持三种通信模式，针对不同的硬件拓扑和性能需求：
+
+#### Intranode模式（节点内通信）
+- **硬件**: NVLink
+- **场景**: 单节点多GPU
+- **特点**: 高带宽（153-158 GB/s）
+- **适用**: 训练prefilling阶段
+
+#### Internode模式（节点间通信）
+- **硬件**: RDMA + NVLink
+- **场景**: 多节点分布式训练
+- **特点**: 非对称域带宽转发（43-58 GB/s）
+- **适用**: 大规模分布式训练
+
+#### Low-Latency模式（低延迟通信）
+- **硬件**: 纯RDMA
+- **场景**: 推理decoding
+- **特点**: 超低延迟（77-194μs）
+- **适用**: 在线推理服务
+
+### 4. Handle（通信句柄）
+
+**Handle是通信状态的缓存**，避免重复计算通信布局。
+
+#### Handle的作用
+
+1. **布局缓存**: 存储通信矩阵和索引信息
+2. **性能优化**: 复用已计算的通信参数
+3. **状态管理**: 维护通信的上下文信息
+
+```python
+# 首次通信：计算布局
+recv_x, handle, event = buffer.dispatch(x, topk_idx=topk_idx)
+
+# 后续通信：复用handle
+recv_x, _, event = buffer.dispatch(x, handle=handle)
+```
+
+### 5. Event（CUDA事件）
+
+**Event用于CUDA流同步**，确保通信和计算的正确时序。
+
+#### Event的工作机制
+
+1. **流同步**: 协调不同CUDA流间的依赖关系
+2. **异步通信**: 支持非阻塞通信操作
+3. **性能监控**: 可用于测量通信延迟
+
 ## 项目概述
 
-**DeepEP** 是专为 **Mixture-of-Experts (MoE)** 和 **Expert Parallelism (EP)** 设计的通信库，其核心是高性能 all-to-all GPU 内核，主要用于 MoE 模型的 **dispatch** 和 **combine** 操作。
+**DeepEP** 是专为 **Mixture-of-Experts (MoE)** 和 **Expert Parallelism (EP)** 设计的通信库，其**核心是高性能 all-to-all GPU 内核**，主要用于 MoE 模型的 **dispatch** 和 **combine** 操作。
 
 ### 核心功能定位
 
@@ -12,12 +247,14 @@
 
 ### 为什么 MoE 需要 dispatch 和 combine？
 
-在 MoE 模型中，这两个过程构成完整的 all-to-all 通信模式：
+在 MoE 模型中，这两个过程各自都是独立的 all-to-all 通信：
 
 - **Dispatch**: 将 tokens 根据路由决策分发到对应的专家位置，形成多对多映射
+  - 这是一个独立的 all-to-all 通信：每个 token 位置与多个专家位置通信
 - **Combine**: 将专家的输出聚合回原始 token 位置，实现反向多对多映射
+  - 这也是一个独立的 all-to-all 通信：每个专家位置与多个 token 位置通信
 
-**整体通信模式**: dispatch + combine = all-to-all 通信，其中每个 token 可能与多个专家通信，每个专家处理来自多个 token 的数据。
+**重要说明**: dispatch 和 combine **各自都是独立的 all-to-all 通信**，而不是合起来形成一次 all-to-all。它们合起来完成 MoE 的完整通信流程，但每个阶段本身就是一个完整的 all-to-all 操作。
 
 ### 核心特性
 
@@ -45,18 +282,6 @@ MoE 是一种稀疏的神经网络架构，通过多个"专家"子网络和门�
 - **门控网络 (Gating Network)**: 决定每个输入应该路由到哪些专家
 - **Top-K 选择**: 每个 token 选择 Top-K 个最相关的专家
 
-### Expert Parallelism (EP)
-
-专家并行是一种模型并行策略，将不同的专家分布在不同的 GPU 上：
-
-- **Dispatch**: 将输入 token 根据路由决策分发到对应的专家 GPU
-- **Compute**: 各 GPU 上的专家独立处理分配给自己的 token
-- **Combine**: 将各专家的输出聚合回原始的 token 顺序
-
-### Dispatch vs Combine 操作
-
-- **Dispatch**: tokens 根据路由决策分发到专家，形成 all-to-all 通信模式
-- **Combine**: 专家输出聚合回原始 token 位置，完成 all-to-all 通信回路
 
 ## 架构设计
 
@@ -68,6 +293,88 @@ DeepEP 采用分层设计，从上到下分为：
 2. **C++ 运行时层**: 核心逻辑和内存管理
 3. **CUDA 内核层**: 底层通信原语实现
 4. **通信协议层**: NVLink、RDMA、NVSHMEM
+
+#### 项目目录结构
+
+DeepEP项目的目录结构清晰地反映了其分层架构设计：
+
+```
+DeepEP/
+├── deep_ep/                 # Python API层
+│   ├── __init__.py         # 包初始化，导出主要接口
+│   ├── buffer.py           # 核心Buffer类，用户主要接口
+│   └── utils.py            # 工具函数（事件重叠、NVLink检测等）
+├── csrc/                   # C++运行时层
+│   ├── CMakeLists.txt      # C++编译配置
+│   ├── deep_ep.hpp         # 主头文件，定义Buffer类接口
+│   ├── deep_ep.cpp         # 主实现文件，Buffer类实现
+│   ├── config.hpp          # 配置相关定义
+│   ├── event.hpp           # CUDA事件管理
+│   └── kernels/            # CUDA内核层
+│       ├── CMakeLists.txt  # CUDA编译配置
+│       ├── api.cuh         # 内核API接口定义
+│       ├── buffer.cuh      # 缓冲区管理
+│       ├── configs.cuh     # 内核配置参数
+│       ├── exception.cuh   # 异常处理
+│       ├── runtime.cu      # 运行时管理
+│       ├── utils.cuh       # 工具函数
+│       ├── launch.cuh      # 内核启动器
+│       ├── layout.cu       # 通信布局计算
+│       ├── intranode.cu    # 节点内NVLink通信内核
+│       ├── internode.cu    # 节点间RDMA+NVLink通信内核
+│       ├── internode_ll.cu # 低延迟RDMA通信内核
+│       └── ibgda_device.cuh # IBGDA设备支持
+├── tests/                  # 测试套件
+│   ├── test_intranode.py   # 节点内通信测试
+│   ├── test_internode.py   # 节点间通信测试
+│   ├── test_low_latency.py # 低延迟通信测试
+│   └── utils.py            # 测试工具函数
+├── figures/                # 文档插图
+│   ├── low-latency.png     # 低延迟通信示意图
+│   └── normal.png          # 普通通信示意图
+├── third-party/            # 第三方依赖
+│   ├── nvshmem.patch       # NVSHMEM补丁
+│   └── README.md           # 第三方依赖说明
+├── pyproject.toml          # Python项目配置
+├── setup.py               # Python包安装脚本
+├── install.sh             # 安装脚本
+├── format.sh              # 代码格式化脚本
+├── requirements-lint.txt  # 代码检查依赖
+├── README.md              # 项目文档
+├── LICENSE                # 开源许可证
+└── .clang-format          # C++代码格式配置
+```
+
+##### 目录功能详解
+
+**Python API层 (`deep_ep/`)**:
+- `buffer.py`: 核心用户接口，实现Buffer类封装所有通信功能
+- `utils.py`: 辅助功能，如`EventOverlap`类和NVLink连接检测
+- `__init__.py`: 包导出，导入主要类供用户使用
+
+**C++运行时层 (`csrc/`)**:
+- `deep_ep.hpp/cpp`: 主Buffer类实现，管理内存和状态
+- `config.hpp`: 编译时配置和类型定义
+- `event.hpp`: CUDA事件同步管理
+- `kernels/`: CUDA内核实现目录
+
+**CUDA内核层 (`csrc/kernels/`)**:
+- **通信内核**: `intranode.cu`(NVLink)、`internode.cu`(RDMA+NVLink)、`internode_ll.cu`(纯RDMA)
+- **支撑组件**: `layout.cu`(通信布局)、`runtime.cu`(运行时管理)、`launch.cuh`(启动器)
+- **工具组件**: `buffer.cuh`(缓冲区管理)、`configs.cuh`(参数配置)、`utils.cuh`(辅助函数)
+
+**测试与文档**:
+- `tests/`: 完整的测试套件，覆盖所有通信模式
+- `figures/`: 架构示意图和性能对比图
+- 各种配置文件支持项目构建和代码质量保证
+
+**构建与部署**:
+- `setup.py`、`pyproject.toml`: Python包管理
+- `CMakeLists.txt`: C++/CUDA编译配置
+- `install.sh`: 一键安装脚本
+- 格式化和检查工具确保代码质量
+
+这种目录结构清晰地分离了不同层次的代码，便于开发、维护和理解整个系统的架构设计。
 
 ### Python API 层
 
