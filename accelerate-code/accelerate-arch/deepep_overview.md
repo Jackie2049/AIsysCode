@@ -1,10 +1,10 @@
-# DeepEP
+# 1. DeepEP
 
-## 背景知识：专家并行（Expert Parallel）
+## 1.1 背景知识：专家并行（Expert Parallel）
 
 专家并行（Expert Parallelism，简称EP）是一种**模型并行策略**，将MoE模型中的不同专家分布在不同的GPU上。
 
-### EP的核心工作流程
+### 1.1.1 EP的核心工作流程
 
 1. **Dispatch阶段**: 将输入tokens根据路由决策分发到对应的专家GPU
 2. **Compute阶段**: 各GPU上的专家独立处理分配给自己的tokens
@@ -15,7 +15,7 @@
 tokens → [路由决策] → dispatch → [专家计算] → combine → output_tokens
 ```
 
-### EP与传统并行策略的对比
+### 1.1.2 EP与传统并行策略的对比
 
 | 并行策略 | 粒度 | 通信模式 | 适用场景 |
 |---------|------|---------|---------|
@@ -24,28 +24,30 @@ tokens → [路由决策] → dispatch → [专家计算] → combine → output
 | **Pipeline Parallel (PP)** | Layer级别 | P2P通信 | 超大模型，序列模型 |
 | **Expert Parallel (EP)** | Expert级别 | All-to-All | MoE模型，大规模稀疏模型 |
 
-### EP的关键特性
+### 1.1.3 EP的关键特性
 
 - **内存效率**: 只加载活跃的专家，节省显存
 - **计算效率**: 不同专家可以并行计算
 - **扩展性**: 可以轻松扩展到数千个专家
 
-### EP的通信需求
+### 1.1.4 EP的通信需求
 
 **EP的核心在于复杂的all-to-all通信模式**：
 - 每个token可能需要发送到多个专家
 - 每个专家需要接收来自多个GPU的tokens
 - 需要高效的all-to-all通信来支持这种多对多映射
 
-## DeepEP核心概念
+## 1.2 DeepEP核心概念
 
 在深入了解DeepEP架构之前，让我们先掌握几个核心概念，这些概念是理解DeepEP设计的关键。
 
-### 1. Buffer（通信缓冲区）
+### 1.2.1 Buffer（通信缓冲区）
 
 想象一下，你要去邮局寄送一批包裹给全国各地的朋友。**Buffer 就像是邮局的"分拣中心"**，它负责管理所有的包裹（数据）、选择运输方式（通信协议）、协调配送流程。
 
-#### 从生活场景理解Buffer
+**重要关系**：Buffer 是 DeepEP 实现零拷贝通信（Zero-Copy Communication）的核心基础设施。Buffer 通过预分配内存和智能路由机制，为零拷贝通信提供了必要的硬件基础和软件架构支持。
+
+#### 1.2.1.1 从生活场景理解Buffer
 
 **场景1：传统快递公司**
 - 你把包裹交给快递员
@@ -59,7 +61,7 @@ tokens → [路由决策] → dispatch → [专家计算] → combine → output
 - 货物直接从仓库发往目的地，无需额外搬运
 - 整个过程高度自动化和优化
 
-#### Buffer的本质：预分配的"高速缓存仓库"
+#### 1.2.1.2 Buffer的本质：预分配的"高速缓存仓库"
 
 **Buffer 其实就是一块预先分配好的GPU内存**，专门用来存放EP通信过程中的数据。它就像一个智能仓库：
 
@@ -153,11 +155,13 @@ final_tokens, event = buffer.combine(
 
 **总结**：Buffer = 智能物流仓库 + 通信调度中心 + 内存管理器。它让复杂的多GPU通信变得像使用快递柜一样简单高效。
 
-### 2. 零拷贝通信（Zero-Copy Communication）
+### 1.2.2 零拷贝通信（Zero-Copy Communication）
 
 **零拷贝通信是指数据在内存中传输时避免不必要的拷贝操作**，直接在源地址和目标地址之间进行数据传输。
 
-#### 传统通信 vs 零拷贝通信
+**重要关系**：零拷贝通信是 Buffer 设计的核心优化目标。通过 Buffer 的预分配内存策略、智能路由机制和状态记忆功能，DeepEP 实现了高效的零拷贝通信，大幅降低了通信延迟并节省了带宽。
+
+#### 1.2.2.1 传统通信 vs 零拷贝通信
 
 **传统通信流程**：
 ```
@@ -173,79 +177,231 @@ CPU内存 → 拷贝到GPU缓冲区 → GPU通信 → 拷贝回CPU内存
    源地址 →     内存映射 →        通信操作 →    目标地址
 ```
 
-#### DeepEP中的零拷贝优化
+#### 1.2.2.2 DeepEP中的零拷贝优化
 
 1. **内存预分配**: 通信缓冲区预先分配，避免运行时内存分配开销
 2. **地址映射**: 通过IPC/NVSHMEM将远程GPU内存映射到本地地址空间
 3. **直接访问**: 数据直接在通信缓冲区中处理，无需额外的拷贝操作
 
-#### 性能优势
+#### 1.2.2.3 性能优势
 
 - **降低延迟**: 减少内存拷贝时间
 - **节省带宽**: 避免重复的数据传输
 - **减少内存压力**: 复用通信缓冲区
 
-### 3. 通信模式（Communication Modes）
+**Buffer与零拷贝通信的关系总结**：Buffer 是零拷贝通信的实现载体，而零拷贝通信是 Buffer 设计的核心价值。Buffer 通过预分配内存、智能路由和状态记忆等特性，为零拷贝通信提供了必要的基础设施支持，使得数据传输过程中避免了不必要的内存拷贝操作。
+
+### 1.2.3 通信模式（Communication Modes）
 
 DeepEP支持三种通信模式，针对不同的硬件拓扑和性能需求：
 
-#### Intranode模式（节点内通信）
+#### 1.2.3.1 Intranode模式（节点内通信）
 - **硬件**: NVLink
 - **场景**: 单节点多GPU
 - **特点**: 高带宽（153-158 GB/s）
 - **适用**: 训练prefilling阶段
 
-#### Internode模式（节点间通信）
+#### 1.2.3.2 Internode模式（节点间通信）
 - **硬件**: RDMA + NVLink
 - **场景**: 多节点分布式训练
 - **特点**: 非对称域带宽转发（43-58 GB/s）
 - **适用**: 大规模分布式训练
 
-#### Low-Latency模式（低延迟通信）
+#### 1.2.3.3 Low-Latency模式（低延迟通信）
 - **硬件**: 纯RDMA
 - **场景**: 推理decoding
 - **特点**: 超低延迟（77-194μs）
 - **适用**: 在线推理服务
 
-### 4. Handle（通信句柄）
+### 1.2.4 Handle（通信句柄）
 
-**Handle是通信状态的缓存**，避免重复计算通信布局。
+**Handle是通信基础设施的缓存**，只在低延迟模式下支持，用于复用固定的通信布局。
 
-#### Handle的作用
+#### 1.2.4.1 Handle的工作机制
 
-1. **布局缓存**: 存储通信矩阵和索引信息
-2. **性能优化**: 复用已计算的通信参数
-3. **状态管理**: 维护通信的上下文信息
+**Handle缓存的内容**：
+- 数据源信息和布局范围
+- 最大分发token数、专家数量等通信参数
+- 打包接收计数的固定结构
+
+**复用条件**：
+- 仅限低延迟模式（`low_latency_mode=True`）
+- 通信模式相对固定（相同的最大token数、专家数）
+- 适用于推理场景（batch size稳定）
+
+#### 1.2.4.2 Handle的核心价值
+
+1. **减少CPU计算开销**: 避免重复计算通信布局（节省几毫秒）
+2. **减少内存分配开销**: 复用预分配的通信缓冲区
+3. **支持CUDA Graph**: 与推理优化技术配合使用
 
 ```python
-# 首次通信：计算布局
-recv_x, handle, event = buffer.dispatch(x, topk_idx=topk_idx)
+# 低延迟模式下的Handle复用
+buffer = Buffer(group, 0, num_rdma_bytes, low_latency_mode=True)
 
-# 后续通信：复用handle
-recv_x, _, event = buffer.dispatch(x, handle=handle)
+# 首次通信：建立通信基础设施
+recv_x, handle, event = buffer.low_latency_dispatch(x, topk_idx, num_max_tokens, num_experts)
+
+# 后续通信：复用基础设施布局
+recv_x, _, event = buffer.low_latency_dispatch(x_new, topk_idx_new, handle=handle)
 ```
 
-### 5. Event（CUDA事件）
+### 1.2.5 Event（CUDA事件）
 
-**Event用于CUDA流同步**，确保通信和计算的正确时序。
+**Event是CUDA流的"交通信号灯"**，确保异步操作的正确时序，避免数据竞争。
 
-#### Event的工作机制
+#### 1.2.5.1 Event的核心作用
 
-1. **流同步**: 协调不同CUDA流间的依赖关系
-2. **异步通信**: 支持非阻塞通信操作
-3. **性能监控**: 可用于测量通信延迟
+1. **流同步**: 协调通信流和计算流的执行顺序
+2. **异步通信支持**: 允许通信和计算并行执行
+3. **性能监控**: 测量通信延迟和优化性能
 
-## 项目概述
+#### 1.2.5.2 Event的工作流程
+
+**同步机制**：
+```python
+# 记录计算完成的"时间戳"
+event.record(compute_stream)
+
+# 在通信流中等待计算完成
+event.wait(communication_stream)
+
+# 安全地开始通信
+kernel_communicate()
+```
+
+**实际应用**：
+```python
+# DeepEP中的Event使用
+recv_x, handle, event = buffer.dispatch(x, async_finish=True)
+
+# 通信异步进行，可以并行做其他计算
+do_other_computation()
+
+# 等待通信完成
+event.current_stream_wait()
+```
+
+### 1.2.6 通信布局（Communication Layout）
+
+**通信布局是EP通信的"作战地图"**，决定每个token去哪里、每个GPU收发多少数据。
+
+#### 1.2.6.1 通信布局的核心问题
+
+**为什么需要计算通信布局？**
+
+**核心问题**：DeepEP采用**预分配缓冲区 + 零拷贝通信**的架构设计，这要求**必须预先知道确切的通信模式**，否则无法准备接收缓冲区。
+
+**具体挑战**：
+- 每个GPU需要预先分配多大的接收缓冲区？
+- 数据应该写入哪个内存位置？
+- 如何确保发送方和接收方的时序同步？
+
+在EP通信中，**数万个token需要根据路由决策分散到数百个专家上**，这是一个复杂的多对多映射关系。
+
+**需要回答的问题**：
+1. **每个GPU要发送多少数据给其他GPU？**
+2. **每个专家会收到多少个token？**
+3. **哪些token需要发送到哪些GPU？**
+4. **数据在内存中如何排列才能高效传输？**
+
+#### 1.2.6.2 通信布局的计算内容
+
+通信布局通常包含以下关键信息：
+
+**1. Token分发矩阵（Token Distribution Matrix）**
+```
+num_tokens_per_rank[rank_id] = 该rank需要接收的token数量
+```
+- 告诉每个GPU：你会收到多少个token
+- 用于预分配接收缓冲区
+
+**2. 专家负载矩阵（Expert Load Matrix）**
+```
+num_tokens_per_expert[expert_id] = 该专家需要处理的token数量
+```
+- 告诉每个专家：你会收到多少工作
+- 用于预分配专家计算资源
+
+**3. Token路由表（Token Routing Table）**
+```
+is_token_in_rank[token_id][rank_id] = 该token是否需要发送到该rank
+```
+- 0或1的二进制矩阵
+- 决定每个token的去向
+
+**4. RDMA通信矩阵（RDMA Communication Matrix）**
+```
+num_tokens_per_rdma_rank[rdma_rank_id] = RDMA级别rank间的token数量
+```
+- 跨节点通信的规划
+- 优化RDMA网络流量
+
+#### 1.2.6.3 通信布局的计算流程
+
+```python
+# 输入：token的专家选择结果
+topk_idx = torch.tensor([
+    [5, 12, 3],  # token 0 选择专家 5,12,3
+    [8, 15, 2],  # token 1 选择专家 8,15,2
+    [5, 7, 11],  # token 2 选择专家 5,7,11
+])
+
+# 计算通信布局
+num_tokens_per_rank, num_tokens_per_rdma_rank, num_tokens_per_expert, is_token_in_rank, event = \
+    buffer.get_dispatch_layout(topk_idx, num_experts)
+```
+
+**计算过程**：
+1. **统计每个rank的负载**：遍历所有token，统计发送到每个rank的数量
+2. **统计每个专家的负载**：统计选择每个专家的token数量
+3. **构建路由矩阵**：为每个token建立去向映射
+4. **优化内存布局**：调整数据排列以提高传输效率
+
+#### 1.2.6.4 通信布局的重要性
+
+**1. 内存预分配的依据**
+```python
+# 根据布局信息预分配缓冲区
+recv_buffer = torch.empty(num_tokens_per_rank[my_rank], hidden_size)
+```
+
+**2. 通信优化的基础**
+- 确定使用NVLink还是RDMA
+- 选择合适的通信算法
+- 优化数据打包策略
+
+**3. 负载均衡的保障**
+- 避免某些GPU过载
+- 优化专家并行效率
+
+#### 1.2.6.5 通信布局的性能影响
+
+**计算开销**：
+- 通信布局计算通常需要几毫秒
+- 但可以被Handle缓存，避免重复计算
+
+**内存开销**：
+- 路由矩阵通常很小（num_tokens × num_ranks）
+- 可以复用，不需要每次重新分配
+
+**通信效率**：
+- 好的布局可以提高通信带宽利用率20-50%
+- 差的布局可能导致严重的负载不均衡
+
+**总结**：通信布局 = EP通信的"指挥部"，它将复杂的路由决策转换为具体的通信计划，确保数万个token能够高效、有序地分发到正确的专家位置。
+
+## 1.3 项目概述
 
 **DeepEP** 是专为 **Mixture-of-Experts (MoE)** 和 **Expert Parallelism (EP)** 设计的通信库，其**核心是高性能 all-to-all GPU 内核**，主要用于 MoE 模型的 **dispatch** 和 **combine** 操作。
 
-### 核心功能定位
+### 1.3.1 核心功能定位
 
 - **专用性**: 主要用于 MoE EP 场景下的 dispatch 和 combine 两个过程
 - **底层实现**: 虽然基于 all-to-all 通信原语，但不是一个通用的 all-to-all 库
 - **MoE 优化**: 所有设计和优化都围绕 MoE 的专家路由和聚合需求展开
 
-### 为什么 MoE 需要 dispatch 和 combine？
+### 1.3.2 为什么 MoE 需要 dispatch 和 combine？
 
 在 MoE 模型中，这两个过程各自都是独立的 all-to-all 通信：
 
@@ -256,7 +412,7 @@ recv_x, _, event = buffer.dispatch(x, handle=handle)
 
 **重要说明**: dispatch 和 combine **各自都是独立的 all-to-all 通信**，而不是合起来形成一次 all-to-all。它们合起来完成 MoE 的完整通信流程，但每个阶段本身就是一个完整的 all-to-all 操作。
 
-### 核心特性
+### 1.3.3 核心特性
 
 - **高性能 all-to-all 内核**: 提供高吞吐量和低延迟的 GPU all-to-all 通信
 - **MoE 专用优化**: 专门针对 MoE 的 dispatch 和 combine 操作进行深度优化
@@ -266,15 +422,15 @@ recv_x, _, event = buffer.dispatch(x, handle=handle)
   - 低延迟内核: 用于**推理decoding**阶段的**低延迟通信**
 - **异构网络支持**: 支持 NVLink (节点内) + RDMA (节点间) 的混合通信架构
 
-### 应用场景
+### 1.3.4 应用场景
 
 1. **大规模 MoE 模型训练**: 如 DeepSeek-V3/R1 的专家并行训练
 2. **推理服务优化**: 降低 MoE 模型的推理延迟
 3. **分布式深度学习**: 专家并行通信的通用解决方案
 
-## 核心概念
+## 1.4 核心概念
 
-### Mixture-of-Experts (MoE)
+### 1.4.1 Mixture-of-Experts (MoE)
 
 MoE 是一种稀疏的神经网络架构，通过多个"专家"子网络和门控机制来提高模型容量和效率：
 
@@ -283,7 +439,7 @@ MoE 是一种稀疏的神经网络架构，通过多个"专家"子网络和门�
 - **Top-K 选择**: 每个 token 选择 Top-K 个最相关的专家
 
 
-## 架构设计
+## 1.5 架构设计
 
 ### 整体架构
 
@@ -485,9 +641,9 @@ struct Buffer {
 - **异常安全**: 析构函数确保资源释放
 - **IPC 支持**: 跨进程内存共享
 
-## 通信机制详解
+## 1.6 通信机制详解
 
-### 节点内通信 (Intra-node)
+### 1.6.1 节点内通信 (Intra-node)
 
 使用 NVLink 实现 GPU 间的直接内存访问：
 
@@ -501,7 +657,7 @@ struct Buffer {
 3. 并行执行数据传输，使用前缀和优化内存布局
 4. 使用 warp-level reduce 聚合数据
 
-### 节点间通信 (Inter-node)
+### 1.6.2 节点间通信 (Inter-node)
 
 结合 NVLink 和 RDMA 的混合通信策略：
 
@@ -521,7 +677,7 @@ GPU2 ──┴─── GPU2
  NVLink  RDMA
 ```
 
-### 低延迟通信 (Low-latency)
+### 1.6.3 低延迟通信 (Low-latency)
 
 专为推理解码优化的纯 RDMA 通信：
 
@@ -534,61 +690,9 @@ GPU2 ──┴─── GPU2
 - **双缓冲**: 避免通信阻塞计算
 - **QP 管理**: 每个本地专家对应一个 QP
 
-## 通信机制详解
+## 1.8 使用示例分析
 
-### 节点内通信 (Intra-node)
-
-使用 NVLink 实现 GPU 间的直接内存访问：
-
-- **优势**: 极高带宽 (160 GB/s)，低延迟
-- **实现**: 基于 NVLink 的 all-to-all 通信
-- **适用场景**: 单节点多 GPU 训练/推理
-
-### 节点间通信 (Inter-node)
-
-结合 NVLink 和 RDMA 的混合通信策略：
-
-- **NVLink 域**: 节点内 GPU 间通信
-- **RDMA 域**: 节点间 GPU 间通信
-- **优化策略**: 非对称带宽转发 (NVLink → RDMA)
-
-### 低延迟通信 (Low-latency)
-
-专为推理解码优化的纯 RDMA 通信：
-
-- **纯 RDMA**: 所有通信都通过 RDMA 网络
-- **IBGDA 支持**: 使用 InfiniBand Generalized Device-side Address (GDA)
-- **优势**: 最小化延迟，支持 CUDA Graph
-
-## 两种通信模式对比
-
-### 普通内核 (Normal Kernels)
-
-**特点**:
-- 高吞吐量设计
-- 支持 NVLink + RDMA 混合通信
-- 适用于训练和预填充推理
-- 需要 CPU 同步接收计数
-
-**性能数据** (H800, 4096 tokens, 7168 hidden, top-4 groups, top-8 experts):
-- 节点内: 153-158 GB/s (NVLink)
-- 节点间: 43-58 GB/s (RDMA)
-
-### 低延迟内核 (Low-latency Kernels)
-
-**特点**:
-- 纯 RDMA 通信，极低延迟
-- 支持 hook-based 通信计算重叠
-- 适用于解码推理
-- CUDA Graph 兼容
-
-**性能数据** (H800, 128 tokens, 7168 hidden, top-8 experts):
-- 延迟: 77-194 us
-- 带宽: 39-127 GB/s
-
-## 使用示例分析
-
-### 训练/预填充场景
+### 1.8.1 训练/预填充场景
 
 ```python
 # 缓冲区初始化
@@ -626,11 +730,11 @@ combined_states, event, hook = \
     buffer.low_latency_combine(recv_x, topk_idx, topk_weights, handle)
 ```
 
-## DeepEP 使用示例详解
+## 1.9 DeepEP 使用示例详解
 
-### 训练场景使用示例
+### 1.9.1 训练场景使用示例
 
-#### 完整训练流程
+#### 1.9.1.1 完整训练流程
 
 ```python
 import torch
@@ -686,9 +790,9 @@ combined_x, event = buffer.combine(recv_x, handle, topk_weights=recv_topk_weight
 print(f"Rank {dist.get_rank()}: 通信完成，输出形状 {combined_x.shape}")
 ```
 
-### 推理场景使用示例
+### 1.9.2 推理场景使用示例
 
-#### 解码阶段 (Decoding) - 低延迟模式
+#### 1.9.2.1 解码阶段 (Decoding) - 低延迟模式
 
 ```python
 # 1. 创建低延迟缓冲区
@@ -721,7 +825,7 @@ combined_x, event_overlap, hook = buffer.low_latency_combine(
 hook()  # 等待 combine 完成
 ```
 
-#### 通信计算重叠 (Communication-Compute Overlap)
+#### 1.9.2.2 通信计算重叠 (Communication-Compute Overlap)
 
 ```python
 # 使用 hook 实现通信计算重叠
@@ -753,11 +857,11 @@ def overlapped_decode():
     return combined_x
 ```
 
-## 性能优化策略
+## 1.10 性能优化策略
 
-### 配置调优
+### 1.10.1 配置调优
 
-#### SM 数量控制
+#### 1.10.1.1 SM 数量控制
 
 **全局设置**:
 ```python
@@ -769,7 +873,7 @@ Buffer.set_num_sms(24)  # 根据 GPU 架构调整
 - **V100**: 16-20 SMs
 - **A6000**: 12-16 SMs
 
-#### 自动调优配置
+#### 1.10.1.2 自动调优配置
 
 **获取推荐配置**:
 ```python
@@ -794,7 +898,7 @@ dispatch_configs = {
 }
 ```
 
-#### 自定义配置
+#### 1.10.1.3 自定义配置
 
 ```python
 from deep_ep import Config
@@ -813,7 +917,7 @@ recv_x, ... = buffer.dispatch(..., config=custom_config)
 combined_x, ... = buffer.combine(..., config=custom_config)
 ```
 
-### 内存管理
+### 1.10.2 内存管理
 
 **缓冲区大小计算**:
 - NVLink 缓冲区: 基于隐藏层大小和专家数量
@@ -823,7 +927,7 @@ combined_x, ... = buffer.combine(..., config=custom_config)
 - 支持直接在 RDMA 缓冲区上进行计算
 - 减少 PyTorch 张量与通信缓冲区间的拷贝
 
-### 网络优化
+### 1.10.3 网络优化
 
 **流量隔离**:
 - 使用 InfiniBand VL (Virtual Lanes) 隔离不同类型流量
@@ -833,9 +937,9 @@ combined_x, ... = buffer.combine(..., config=custom_config)
 - 重负载环境启用自适应路由
 - 轻负载环境使用静态路由
 
-## 实际应用案例
+## 1.11 实际应用案例
 
-### DeepSeek-V3/R1 集成
+### 1.11.1 DeepSeek-V3/R1 集成
 
 DeepEP 是 DeepSeek 系列 MoE 模型的核心通信组件：
 
@@ -1004,7 +1108,7 @@ DeepEP 在 DeepSeek-V3/R1 中的应用：
 - `DeepEP/eager`: 低延迟协议优化
 - `DeepEP/zero-copy`: 通信缓冲区零拷贝
 
-## 技术亮点与挑战
+## 1.12 技术亮点与挑战
 
 ### 技术亮点
 
@@ -1019,7 +1123,7 @@ DeepEP 在 DeepSeek-V3/R1 中的应用：
 2. **调试困难**: 分布式通信的调试和性能分析复杂
 3. **硬件依赖**: 对特定 GPU 架构和网络硬件的依赖
 
-## 学习建议
+## 1.13 学习建议
 
 ### 入门路径
 
@@ -1034,7 +1138,7 @@ DeepEP 在 DeepSeek-V3/R1 中的应用：
 2. **性能分析**: 学习通信性能分析和瓶颈识别
 3. **扩展开发**: 基于 DeepEP 开发新的通信原语
 
-## 通信机制实现细节
+## 1.14 通信机制实现细节
 
 ### 节点内通信实现
 
@@ -1114,7 +1218,7 @@ if (return_recv_hook) {
 }
 ```
 
-## 两种通信模式对比
+## 1.15 两种通信模式对比
 
 ### 普通内核 (Normal Kernels)
 
@@ -1204,7 +1308,7 @@ combined_states, event_overlap, hook = \
 
 ---
 
-## 学习总结
+## 1.16 学习总结
 
 通过系统性的学习，我们已经深入理解了 DeepEP 项目：
 
@@ -1242,7 +1346,7 @@ DeepEP 仍在快速发展中，值得关注的特性包括：
 
 ---
 
-## 参考资料
+## 1.17 参考资料
 
 ### 官方资源
 - [DeepEP GitHub 仓库](https://github.com/deepseek-ai/DeepEP)

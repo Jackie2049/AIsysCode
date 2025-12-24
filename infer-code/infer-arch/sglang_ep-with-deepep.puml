@@ -1,0 +1,396 @@
+@startuml
+
+title SGLang: 基于DeepEP实现专家并行（以DeepSeek为例）
+
+legend right
+|= 类类型 |= 说明 |
+| 模型层 | DeepSeek模型相关的类 |
+| 分发器层 | Token分发和组合相关的类 |
+| 配置层 | 配置和枚举相关的类 |
+| 输出格式 | 数据传输对象 |
+endlegend
+
+' ===== 配置和枚举类 =====
+
+Enum DeepEPMode {
+    +NORMAL = "normal"        // 标准模式：适用于批处理场景（预填充阶段）
+    +LOW_LATENCY = "low_latency" // 低延迟模式：适用于在线推理（解码阶段）
+    +AUTO = "auto"           // 自动模式：根据推理阶段动态选择最优策略
+    --
+    +enable_normal() -> bool
+    +enable_low_latency() -> bool
+    +resolve(is_extend_in_batch: bool) -> DeepEPMode
+    // AUTO模式选择逻辑：
+    // - is_extend_in_batch=True → NORMAL（预填充、混合批次等）
+    // - is_extend_in_batch=False → LOW_LATENCY（解码、空闲等）
+    // 基于ForwardMode.is_extend()判断当前推理阶段
+    +is_normal() -> bool
+    +is_low_latency() -> bool
+    +is_auto() -> bool
+}
+
+class DeepEPDispatchMode {
+    +NORMAL = auto()
+    +LOW_LATENCY = auto()
+}
+
+class DispatchOutputFormat {
+    +STANDARD = "standard"
+    +DEEPEP_NORMAL = "deepep_normal"
+    +DEEPEP_LL = "deepep_ll"
+    --
+    +is_standard() -> bool
+    +is_deepep_normal() -> bool
+    +is_deepep_ll() -> bool
+    +is_deepep() -> bool
+}
+
+class CombineInputFormat {
+    +STANDARD = "standard"
+    +DEEPEP_NORMAL = "deepep_normal"
+    +DEEPEP_LL = "deepep_ll"
+}
+
+' ===== 输出格式类 =====
+
+class DispatchOutput {
+    <<Protocol>>
+    +hidden_states: torch.Tensor
+    --
+    +{property} format: DispatchOutputFormat
+}
+
+class CombineInput {
+    <<Protocol>>
+    --
+    +{property} format: CombineInputFormat
+}
+
+class DeepEPNormalDispatchOutput {
+    +hidden_states: torch.Tensor
+    +hidden_states_scale: Optional[torch.Tensor]
+    +topk_ids: torch.Tensor
+    +topk_weights: torch.Tensor
+    +num_recv_tokens_per_expert: List[int]
+    --
+    +{property} format: DispatchOutputFormat.DEEPEP_NORMAL
+}
+
+class DeepEPLLDispatchOutput {
+    +hidden_states: torch.Tensor
+    +hidden_states_scale: Optional[torch.Tensor]
+    +topk_ids: torch.Tensor
+    +topk_weights: torch.Tensor
+    +masked_m: torch.Tensor
+    +expected_m: int
+    --
+    +{property} format: DispatchOutputFormat.DEEPEP_LL
+}
+
+class DeepEPNormalCombineInput {
+    +hidden_states: torch.Tensor
+    +topk_ids: torch.Tensor
+    +topk_weights: torch.Tensor
+    --
+    +{property} format: CombineInputFormat.DEEPEP_NORMAL
+}
+
+class DeepEPLLCombineInput {
+    +hidden_states: torch.Tensor
+    +topk_ids: torch.Tensor
+    +topk_weights: torch.Tensor
+    --
+    +{property} format: CombineInputFormat.DEEPEP_LL
+}
+
+' ===== 分发器层 =====
+
+class BaseDispatcher {
+    <<dispatcher基类>>
+    接口定义（dispatch、combine、register_xxx_hook）
+    +group: torch.distributed.ProcessGroup
+    +router_topk: int
+    +permute_fusion: bool
+    --
+    +dispatch(hidden_states: torch.Tensor, topk_output: TopKOutput) -> DispatchOutput
+    +combine(combine_input: CombineInput) -> torch.Tensor
+    --
+    +set_quant_config(quant_config: dict)
+    +set_overlap_args(combine_overlap_args, meta_overlap_args: dict)
+    +clear_overlap_args()
+    钩子函数（用于后续SingleBatchOverlap、TwoBatchOverlap等通信掩盖）
+    +register_pre_dispatch_hook(hook)
+    +register_post_dispatch_hook(hook)
+    +register_pre_combine_hook(hook)
+    +register_post_combine_hook(hook)
+}
+
+class DeepEPDispatcher {
+    调用_DeepEPDispatcherImplNormal、_DeepEPDispatcherImplLowLantency
+    +deepep_mode: DeepEPMode
+    --
+    +_normal_dispatcher: _DeepEPDispatcherImplNormal
+    +_low_latency_dispatcher: _DeepEPDispatcherImplLowLatency
+    --
+    +dispatch(hidden_states: torch.Tensor, topk_output: TopKOutput) -> DispatchOutput
+    +dispatch_a(hidden_states: torch.Tensor, topk_output: TopKOutput) // 异步dispatch第一阶段
+    +dispatch_b() -> DispatchOutput // 异步dispatch第二阶段
+    +combine(combine_input: CombineInput) -> torch.Tensor
+    +combine_a(combine_input: CombineInput) // 异步combine第一阶段
+    +combine_b() -> torch.Tensor // 异步combine第二阶段
+    --
+    +_get_impl() -> _DeepEPDispatcherImplBase
+}
+
+class MaybeTboDeepEPDispatcher {
+    <<TBO优化包装器>>
+    将dispatch一分为二支持TBO
+    +_inners: List[BaseDispatcher] TBO子批次dispatcher列表（SBO：1个dispatcher、TBO：2个dispatcher）
+    --
+    +dispatch(hidden_states: torch.Tensor, topk_output: TopKOutput) -> DispatchOutput
+    +dispatch_a(hidden_states: torch.Tensor, topk_output: TopKOutput) // TBO异步dispatch（准备）
+    +dispatch_b() -> DispatchOutput // TBO异步dispatch完成（通信）
+    +combine(combine_input: CombineInput) -> torch.Tensor
+    +combine_a(combine_input: CombineInput) // TBO异步combine（准备）
+    +combine_b() -> torch.Tensor // TBO异步combine完成
+    --
+    +register_deepep_dispatch_hook(hook) -> List[RemovableHandle]
+    +set_quant_config(quant_config: dict)
+    +set_overlap_args(combine_overlap_args, meta_overlap_args: dict)
+    +clear_overlap_args()
+    --
+    +_execute(name: str, tbo_subbatch_index: Optional[int], **kwargs)
+}
+
+class _DeepEPDispatcherImplBase {
+    <<定义接口>>
+    +group: torch.distributed.ProcessGroup
+    +router_topk: int
+    +num_experts: int
+    +num_local_experts: int
+    +hidden_size: int
+    +deepep_mode: DeepEPMode 工作模式（auto/normal/low_latency）
+    --
+    +dispatch_a(hidden_states: torch.Tensor, topk_output: TopKOutput) // 异步dispatch第一阶段
+    +dispatch_b() -> DispatchOutput // 异步dispatch第二阶段
+    +combine_a(hidden_states: torch.Tensor, topk_ids: torch.Tensor, topk_weights: torch.Tensor)
+    +combine_b() -> torch.Tensor
+    --
+    +set_quant_config(quant_config: dict)
+    +set_overlap_args(combine_overlap_args, meta_overlap_args: dict)
+    +clear_overlap_args()
+}
+
+class _DeepEPDispatcherImplNormal {
+    +async_finish: bool
+    --
+    +dispatch_a(hidden_states: torch.Tensor, topk_output: TopKOutput) 
+    +dispatch_b() -> DeepEPNormalDispatchOutput
+    +_dispatch_core(x, topk_ids, topk_weights, previous_event)
+    +combine_a(hidden_states: torch.Tensor, topk_ids: torch.Tensor, topk_weights: torch.Tensor)
+    +combine_b() -> torch.Tensor
+    +_combine_core(x: torch.Tensor, previous_event) -> torch.Tensor
+}
+
+class _DeepEPDispatcherImplLowLatency {
+    +return_recv_hook: bool
+    --
+    +dispatch_a(hidden_states: torch.Tensor, topk_output: TopKOutput)
+    +dispatch_b() -> DeepEPLLDispatchOutput
+    +_dispatch_core(hidden_states: torch.Tensor, topk_ids: torch.Tensor)
+    +combine_a(hidden_states: torch.Tensor, topk_ids: torch.Tensor, topk_weights: torch.Tensor)
+    +combine_b() -> torch.Tensor
+    +_combine_core(hidden_states: torch.Tensor, topk_ids: torch.Tensor, topk_weights: torch.Tensor)
+}
+
+' ===== 模型层 =====
+
+class DeepseekV2MoE {
+    +tp_size: int
+    +moe_ep_size: int
+    +routed_scaling_factor: float
+    +n_shared_experts: int
+    +num_fused_shared_experts: int
+    +ep_size: int
+    +num_experts: int
+    --
+    +gate: MoEGate 门控网络
+    +experts: DeepEPMoE 路由专家
+    +topk: TopK 专家选择
+    +shared_experts: Optional[DeepseekV2MLP] 共享专家
+    --
+    +forward(hidden_states: torch.Tensor, forward_batch: Optional[ForwardBatch]) -> torch.Tensor
+    +forward_normal(hidden_states: torch.Tensor, ...) -> torch.Tensor
+    +forward_deepep(hidden_states: torch.Tensor, forward_batch: ForwardBatch) -> torch.Tensor
+    +_forward_shared_experts(hidden_states: torch.Tensor) -> torch.Tensor
+}
+
+class DeepEPMoE {
+    <<路由专家（基于DeepEP）>>
+    +deepep_mode: DeepEPMode
+    --
+    +dispatcher: DeepEPDispatcher
+    --
+    +forward(hidden_states: torch.Tensor, topk_output: TopKOutput) -> torch.Tensor
+    +dispatch(hidden_states: torch.Tensor, topk_output: TopKOutput) -> DispatchOutput
+    +run_moe_core(dispatch_output: DispatchOutput) -> CombineInput
+    +combine(hidden_states: torch.Tensor, topk_ids: torch.Tensor, topk_weights: torch.Tensor) -> torch.Tensor
+    --
+    +forward_aiter(dispatch_output) -> torch.Tensor
+    +forward_flashinfer_cutedsl(dispatch_output) -> torch.Tensor
+    +forward_cutlass_w4afp8(dispatch_output) -> torch.Tensor
+    +forward_cutlass_w4afp8_masked(dispatch_output) -> torch.Tensor
+    +forward_npu(dispatch_output) -> torch.Tensor
+}
+
+
+class FusedMoE {
+    <<路由专家（naive EP）>>
+    +num_experts: int
+    +top_k: int
+    +hidden_size: int
+    +intermediate_size_per_partition: int  // = intermediate_size / moe_tp_size 自行实现TP切分
+    +moe_tp_size: int
+    +moe_ep_size: int
+    --
+    +quant_method: Optional[FusedMoEMethodBase]  // 量化方法（策略模式），负责权重管理、量化推理
+    +w13_weight: torch.Tensor
+    +w2_weight: torch.Tensor
+    +w13_weight_scale: Optional[torch.Tensor]
+    +w2_weight_scale: Optional[torch.Tensor]
+    +dispatcher: BaseDispatcher  // Token分发器
+    --
+    +forward(hidden_states: torch.Tensor, topk_output: TopKOutput) -> torch.Tensor
+    +run_moe_core(dispatch_output: DispatchOutput) -> CombineInput
+}
+
+' ===== 工具类 =====
+
+class DeepEPBuffer {
+    -_buffer: Buffer
+    -_dispatch_mode: Optional[DeepEPDispatchMode]
+    -_hidden_size: Optional[int]
+    --
+    +{static} get_deepep_buffer(group, hidden_size, param_bytes, deepep_mode, ...) -> Buffer
+    +{static} clean_buffer()
+    +{static} set_dispatch_mode_as_normal()
+    +{static} set_dispatch_mode_as_low_latency()
+    +{static} set_dispatch_mode(mode: DeepEPMode)
+}
+
+class DeepEPConfig {
+    -_instance: DeepEPConfig
+    --
+    +normal_dispatch_config: Optional[Config]
+    +normal_combine_config: Optional[Config]
+    +num_sms: int
+    --
+    +{static} get_instance() -> DeepEPConfig
+}
+
+' ===== 相关类 =====
+
+class MoEGate {
+    +forward(hidden_states: torch.Tensor, forward_batch) -> torch.Tensor
+}
+
+class TopK {
+    +forward(hidden_states: torch.Tensor, router_logits: torch.Tensor, ...) -> TopKOutput
+}
+
+class TopKOutput {
+    +topk_weights: torch.Tensor
+    +topk_ids: torch.Tensor
+}
+
+class FusedMoEMethodBase {
+    <<MoE量化方法基类>>
+    --
+    +create_weights(layer, num_experts, hidden_size, intermediate_size_per_partition, params_dtype, ...) -> None
+    +create_moe_runner(layer, moe_runner_config) -> None 在GPU环境才使用MoeRunner
+    +apply(layer, dispatch_output) -> CombineInput
+    +process_weights_after_loading(layer) -> None
+}
+
+class UnquantizedFusedMoEMethod {
+    <<无量化方法>>
+    --
+    +create_weights(layer, num_experts, hidden_size, intermediate_size_per_partition, params_dtype, ...) -> None
+    +create_moe_runner(layer, moe_runner_config) -> None
+    +apply(layer, dispatch_output) -> CombineInput
+}
+
+class NPUW8A8Int8DynamicMoEMethod {
+    <<NPU专用量化方法>>
+    --
+    +create_weights(layer, ...) -> None
+    +create_moe_runner(layer, moe_runner_config) -> None
+    +apply(layer, dispatch_output) -> CombineInput
+    --
+    // 无runner成员，直接调用NPU专用算子
+}
+
+class create_moe_dispatcher {
+    <<工厂方法：创建dispatcher>>
+    +create_moe_dispatcher(moe_runner_config) -> BaseDispatcher
+}
+
+class get_moe_impl_class {
+    <<工厂方法：创建路由专家>>
+    +get_moe_impl_class(quant_config) -> Type[FusedMoE]
+}
+
+' ===== 关系定义 =====
+
+' 协议实现关系
+DispatchOutput <|.. DeepEPNormalDispatchOutput : implements
+DispatchOutput <|.. DeepEPLLDispatchOutput : implements
+CombineInput <|.. DeepEPNormalCombineInput : implements
+CombineInput <|.. DeepEPLLCombineInput : implements
+
+' 继承关系
+FusedMoEMethodBase <|-- UnquantizedFusedMoEMethod : extends
+FusedMoEMethodBase <|-- NPUW8A8Int8DynamicMoEMethod : extends
+
+FusedMoE <|-- DeepEPMoE : extends
+BaseDispatcher <|-- DeepEPDispatcher : extends
+BaseDispatcher <|-- MaybeTboDeepEPDispatcher : extends
+_DeepEPDispatcherImplBase <|-- _DeepEPDispatcherImplNormal : extends
+_DeepEPDispatcherImplBase <|-- _DeepEPDispatcherImplLowLatency : extends
+
+' 组合关系
+DeepseekV2MoE *-- MoEGate : has
+DeepseekV2MoE *-- FusedMoE : has experts (通过工厂方法创建具体实现)
+DeepseekV2MoE *-- TopK : has
+DeepseekV2MoE *-- DeepseekV2MLP : 共享专家 (optional)
+
+FusedMoE *-- BaseDispatcher : has dispatcher
+FusedMoE *-- FusedMoEMethodBase : has quant_method
+DeepEPMoE *-- MaybeTboDeepEPDispatcher : has dispatcher
+
+MaybeTboDeepEPDispatcher *-- DeepEPDispatcher : has _inners (TBO子批次)
+
+DeepEPDispatcher *-- _DeepEPDispatcherImplNormal : has
+DeepEPDispatcher *-- _DeepEPDispatcherImplLowLatency : has
+
+' 依赖关系
+DeepEPMoE ..> DispatchOutput : uses
+DeepEPMoE ..> CombineInput : uses
+
+_DeepEPDispatcherImplNormal ..> DeepEPBuffer : uses
+_DeepEPDispatcherImplLowLatency ..> DeepEPBuffer : uses
+DeepEPDispatcher ..> DeepEPConfig : uses
+
+_DeepEPDispatcherImplNormal ..> DeepEPNormalDispatchOutput : creates
+_DeepEPDispatcherImplLowLatency ..> DeepEPLLDispatchOutput : creates
+DeepseekV2MoE ..> TopKOutput : uses
+create_moe_dispatcher ..> MaybeTboDeepEPDispatcher : creates (DeepEP模式)
+FusedMoE ..> create_moe_dispatcher : calls (创建dispatcher)
+get_moe_impl_class ..> DeepEPMoE : creates (当启用DeepEP时)
+get_moe_impl_class ..> FusedMoE : creates (默认情况)
+DeepseekV2MoE ..> get_moe_impl_class : calls (工厂方法)
+
+' 关联关系
+DeepEPDispatcher .. DeepEPConfig : uses
+
+@enduml

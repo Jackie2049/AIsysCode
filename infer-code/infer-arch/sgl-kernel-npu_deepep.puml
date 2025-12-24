@@ -5,13 +5,13 @@ title SGLang DeepEP 架构对比：CUDA vs NPU 实现
 package "DeepEP (CUDA 实现)" as CUDA_DeepEP {
     package "Python API" as CUDA_PyAPI {
         class "Buffer" as CUDA_Buffer {
-            + intranode_dispatch()
-            + intranode_combine()
-            + internode_dispatch()
-            + internode_combine()
+            + capture()
+            + get_dispatch_layout()
+            + dispatch()
+            + combine()
             + low_latency_dispatch()
             + low_latency_combine()
-            + fused_deep_moe()
+            + fused_deep_moe() 融合算子（dispatch+forward+combine）
         }
     }
 
@@ -20,8 +20,10 @@ package "DeepEP (CUDA 实现)" as CUDA_DeepEP {
             - ep_comm: HcclComm
             - device_id: int
             + fused_deep_moe()
-            + dispatch()
-            + combine()
+            + intranode_dispatch()
+            + intranode_combine()
+            + internode_dispatch()
+            + internode_combine()
         }
 
         class "Config" as CUDA_Config {
@@ -48,10 +50,10 @@ package "DeepEP (CUDA 实现)" as CUDA_DeepEP {
 package "DeepEP-Ascend (NPU 实现)" as NPU_DeepEP {
     package "Python API" as NPU_PyAPI {
         class "Buffer" as NPU_Buffer {
+            + dispatch()
+            + combine()
             + intranode_dispatch()
-            + intranode_combine()
             + internode_dispatch()
-            + internode_combine()
             + low_latency_dispatch()
             + low_latency_combine()
             + fused_deep_moe()
@@ -63,8 +65,12 @@ package "DeepEP-Ascend (NPU 实现)" as NPU_DeepEP {
             - ep_comm: HcclComm
             - device_id: int
             + fused_deep_moe()
-            + dispatch()
-            + combine()
+            + intranode_dispatch()
+            + internode_dispatch()
+            + intranode_combine()
+            + internode_combine()
+            + low_latency_dispatch()
+            + low_latency_combine()
         }
 
         class "Config" as NPU_Config {
@@ -108,15 +114,57 @@ package "SGLang 集成层" as SGLang {
             + 结果聚合
         }
 
-        class "NpuFuseEPMoE" as NPU_MoE {
+        class "NpuFuseEPMoE" as NPU_Fuse_MoE {
             + forward() -> 端到端融合
             + 权重预处理
             + 量化支持
         }
+
+        class "DeepEPMoE" as DeepEP_MoE {
+            + forward() -> dispatch() + combine()
+            + 专家计算分离
+            + 灵活的通信策略
+        }
+
+        class "MaybeTboDeepEPDispatcher" as TBO_Dispatcher {
+            + dispatch() -> inner.dispatch()
+            + combine() -> inner.combine()
+            + 包含多个 DeepEPDispatcher 实例
+        }
+
+        class "DeepEPDispatcher" as DeepEPDispatcher {
+            + dispatch() -> self.dispatch_a() + self.dispatch_b()
+            + dispatch_a() -> impl.dispatch_a()
+            + dispatch_b() -> impl.dispatch_b()
+            + combine() -> self.combine_a() + self.combine_b()
+            + combine_a() -> impl.combine_a()
+            + combine_b() -> impl.combine_b()
+            + 持有 _DeepEPDispatcherImpl 实例
+        }
+
+        class "_DeepEPDispatcherImplBase" as DeepEP_Impl_Base {
+            + _get_buffer() -> Buffer实例
+            + 抽象基类，定义接口
+        }
+
+        class "_DeepEPDispatcherImplNormal" as DeepEP_Impl_Normal {
+            + dispatch_a() -> buffer.capture()
+            + dispatch_b() -> buffer.get_dispatch_layout() + buffer.dispatch()
+            + combine_a() -> buffer.capture()
+            + combine_b() -> buffer.combine()
+            + 正常模式实现，实际调用Buffer接口
+        }
+
+        DeepEP_Impl_Base <|-- DeepEP_Impl_Normal : 继承
     }
 
     NPU_Dispatcher --> NPU_Buffer : 调用 DeepEP
-    NPU_MoE --> NPU_Dispatcher : 使用
+    NPU_Fuse_MoE --> NPU_Dispatcher : 使用
+
+    DeepEP_MoE --> TBO_Dispatcher : 拥有 dispatcher
+    TBO_Dispatcher --> DeepEPDispatcher : 包含 inner dispatchers
+    DeepEPDispatcher --> DeepEP_Impl_Base : 持有 impl 实例
+    DeepEP_Impl_Normal --> NPU_Buffer : 调用 DeepEP
 }
 
 note right of CUDA_DeepEP : 基于 CUDA/HCCL 的 GPU 实现\n支持 NVIDIA GPU 集群
@@ -132,6 +180,17 @@ end note
 
 CUDA_Buffer .[#blue]. CommonAPI
 NPU_Buffer .[#blue]. CommonAPI
+
+note as MoEIntegration
+    SGLang MoE 集成方式：
+    - NpuFuseEPMoE: 使用融合的 DeepEP.fused_deep_moe()
+      └─ 端到端融合，最高效但功能相对固定
+    - DeepEPMoE: 使用分离的 dispatch() + combine()
+      └─ 通过 dispatcher 子模块调用 Buffer 接口
+      └─ 灵活的通信策略，可定制专家计算逻辑
+
+    调用链：DeepEPMoE → MaybeTboDeepEPDispatcher → DeepEPDispatcher → _DeepEPDispatcherImplNormal → Buffer
+end note
 
 note as KeyDiff
     核心差异：

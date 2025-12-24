@@ -1,0 +1,428 @@
+@startuml DeepSeek-V3 SGLang Class Diagram
+
+enum AttnForwardMethod {
+    MHA
+    MHA_CHUNKED_KV
+    MHA_ONE_SHOT
+    MLA
+    MLA_FUSED_ROPE
+    MLA_FUSED_ROPE_CPU
+    NPU_MLA_SPARSE
+}
+
+class AttentionBackendRegistry {
+    +register_attention_backends()
+    +get_attention_backends()
+}
+
+class ReplicatedLinear {
+    +forward(x)
+    复制线性层，每个rank持有完整权重副本不进行TP切分
+}
+
+class ColumnParallelLinear {
+    +forward(x)
+    列并行线性层，TP列切
+}
+
+class RowParallelLinear {
+    +forward(x)
+    行并行线性层，TP行切
+}
+
+class MergedColumnParallelLinear {
+    +forward(x)
+    合并列并行线性层，多个权重一起进行TP列切并一次性进行GEMM
+}
+
+class LinearBase {
+    +forward(x)
+    并行线性层基类
+}
+
+class PPMissingLayer {
+    +forward(x)
+    Pipeline并行占位层，继承自Identity，非PP rank使用
+}
+
+class CustomOp {
+    +__init__(*args, **kwargs)
+    +forward(x)
+    自定义算子基类，支持多平台优化
+}
+
+' 激活函数模块
+SiluAndMul --|> CustomOp : 继承
+
+' 线性层继承关系
+LinearBase <|-- ReplicatedLinear
+LinearBase <|-- ColumnParallelLinear
+LinearBase <|-- RowParallelLinear
+ColumnParallelLinear <|-- MergedColumnParallelLinear
+
+class DeepseekV2MLP {
+    -gate_up_proj: MergedColumnParallelLinear
+    -down_proj: RowParallelLinear
+    -act_fn: SiluAndMul
+
+    +forward(x)
+}
+
+class SiluAndMul {
+    +forward_native(x)
+    +forward_cuda(x)
+    +forward_npu(x)
+    +forward_xpu(x)
+    +forward_cpu(x)
+    SwiGLU激活函数：F.silu(x[..., :d]) * x[..., d:]
+}
+
+class MoEGate {
+    【STEP-1】计算门控值（logits）
+    -weight: nn.Parameter
+    -e_score_correction_bias: nn.Parameter
+    +forward(hidden_states)
+}
+
+class TopK {
+    【STEP-2】计算TopK专家加权值
+    -top_k: int
+    -renormalize: bool
+    -num_fused_shared_experts: int
+    -routed_scaling_factor: float
+    +forward(router_logits)
+}
+
+
+class MoERunner {
+    +__call__(dispatch_output)
+    MoE计算执行器，实际执行专家计算
+}
+
+class FusedMoEMethodBase {
+    +apply(layer, dispatch_output)
+    +create_weights(...)
+    +create_moe_runner(...)
+    MoE量化方法基类，支持不同量化格式
+}
+
+class FusedMoE {
+    MoE层基类
+    -num_experts: int
+    -top_k: int
+    -hidden_size: int
+    -intermediate_size: int
+    -dispatcher: BaseDispatcher
+    -quant_method: FusedMoEMethodBase
+
+    +forward(hidden_states, topk_output)
+    +run_moe_core(dispatch_output)
+}
+
+class DeepEPMoE {
+    DeepEP专家并行MoE实现
+    基于DeepEP库的专家并行实现
+    -deepep_mode: DeepEPMode
+    -use_fp8_w8a8: bool
+    -use_w4afp8: bool
+
+    +forward(hidden_states, topk_output)
+    +run_moe_core(dispatch_output)
+}
+
+class _DeepEPDispatcherImplBase {
+    DeepEP分发器实现基类
+    -group: ProcessGroup
+    -router_topk: int
+    -num_experts: int
+    -num_local_experts: int
+    -hidden_size: int
+    -deepep_mode: DeepEPMode
+    -params_dtype: torch.dtype
+
+    +dispatch_a(hidden_states, topk_output)
+    +dispatch_b(*args, **kwargs)
+    +combine_a(hidden_states, topk_ids, topk_weights)
+    +combine_b(*args, **kwargs)
+    #_get_buffer()
+}
+
+class _DeepEPDispatcherImplNormal {
+    DeepEP普通模式分发器实现
+    支持异步完成和量化优化
+    -async_finish: bool
+    -quant_config: dict
+
+    +dispatch_a(hidden_states, topk_output)
+    +dispatch_b(hidden_states, topk_ids, topk_weights, previous_event)
+    +combine_a(hidden_states, topk_ids, topk_weights)
+    +combine_b(output, previous_event)
+    #_dispatch_core(x, topk_ids, topk_weights, previous_event)
+    #_combine_core(x, previous_event)
+    #_get_buffer()
+}
+
+class _DeepEPDispatcherImplLowLatency {
+    DeepEP低延迟模式分发器实现
+    专门用于解码场景的高性能分发
+    -return_recv_hook: bool
+    -quant_config: dict
+
+    +dispatch_a(hidden_states, topk_output)
+    +dispatch_b(hidden_states, topk_ids, topk_weights, masked_m, expected_m, event, hook)
+    +combine_a(hidden_states, topk_ids, topk_weights)
+    +combine_b(hidden_states, event, hook)
+    #_dispatch_core(hidden_states, topk_ids)
+    #_combine_core(hidden_states, topk_ids, topk_weights)
+    #_get_buffer()
+}
+
+class DeepEPBuffer {
+    DeepEP缓冲区管理器
+    单例模式管理通信缓冲区
+    +get_deepep_buffer(group, hidden_size, param_bytes, deepep_mode, ...)
+    +clean_buffer()
+    +set_dispatch_mode_as_normal()
+    +set_dispatch_mode_as_low_latency()
+    +set_dispatch_mode(mode)
+}
+
+class DeepEPConfig {
+    DeepEP配置管理器
+    单例模式管理分发配置
+    -normal_dispatch_config: Config
+    -normal_combine_config: Config
+    -num_sms: int
+
+    +get_instance()
+}
+
+class DeepEPPDispatchHooks {
+    DeepEP分发钩子管理器
+    管理分发阶段的钩子函数
+    +__call__(dispatcher)
+    +register_hook(hook)
+}
+
+class DeepEPNormalDispatchOutput {
+    DeepEP普通模式分发输出
+    -hidden_states: torch.Tensor
+    -hidden_states_scale: Optional[torch.Tensor]
+    -topk_ids: torch.Tensor
+    -topk_weights: torch.Tensor
+    -num_recv_tokens_per_expert: List[int]
+
+    +format: DispatchOutputFormat.DEEPEP_NORMAL
+}
+
+class DeepEPLLDispatchOutput {
+    DeepEP低延迟模式分发输出
+    -hidden_states: torch.Tensor
+    -hidden_states_scale: Optional[torch.Tensor]
+    -topk_ids: torch.Tensor
+    -topk_weights: torch.Tensor
+    -masked_m: torch.Tensor
+    -expected_m: int
+
+    +format: DispatchOutputFormat.DEEPEP_LL
+}
+
+class DeepEPNormalCombineInput {
+    DeepEP普通模式聚合输入
+    -hidden_states: torch.Tensor
+    -topk_ids: torch.Tensor
+    -topk_weights: torch.Tensor
+
+    +format: CombineInputFormat.DEEPEP_NORMAL
+}
+
+class DeepEPLLCombineInput {
+    DeepEP低延迟模式聚合输入
+    -hidden_states: torch.Tensor
+    -topk_ids: torch.Tensor
+    -topk_weights: torch.Tensor
+
+    +format: CombineInputFormat.DEEPEP_LL
+}
+
+class DeepEPDispatcher {
+    DeepEP分发器主接口
+    支持NORMAL和LOW_LATENCY两种模式
+    基于DeepEP库的高性能token分发
+    -group: ProcessGroup
+    -router_topk: int
+    -num_experts: int
+    -hidden_size: int
+    -deepep_mode: DeepEPMode
+    -_normal_dispatcher: _DeepEPDispatcherImplNormal
+    -_low_latency_dispatcher: _DeepEPDispatcherImplLowLatency
+    -_stage: _Stage
+
+    +dispatch(hidden_states, topk_output) 调用a=>hook=>b（为了通信掩盖）
+    +dispatch_a(hidden_states, topk_output) 第一阶段
+    +dispatch_b() 第二阶段
+    +combine(combine_input)
+    +combine_a(combine_input)
+    +combine_b()
+    +register_deepep_dispatch_hook(hook)
+}
+
+class DeepseekV2MoE {
+    -gate: MoEGate
+    -topk: TopK
+    -experts: DeepEPMoE
+    -shared_experts: DeepseekV2MLP
+    -dispatcher: DeepEPDispatcher
+    -top_k: int
+    -n_routed_experts: int
+
+    +forward(hidden_states)
+    +pack_params()
+}
+
+class DeepseekV2AttentionMLA {
+    -q_lora_rank: int
+    -kv_lora_rank: int
+    -qk_nope_head_dim: int
+    -qk_rope_head_dim: int
+    -v_head_dim: int
+    
+    -fused_qkv_a_proj_with_mqa: ReplicatedLinear 将QKV各自的低秩投影合并为1次GEMM
+    -q_a_layernorm: RMSNorm
+    -q_b_proj: ColumnParallelLinear 将Q恢复到完整的头维度
+    -kv_b_proj: ColumnParallelLinear 将KV恢复到完整的头维度
+    -o_proj: RowParallelLinear 合并各个注意力头
+    
+    -attn_mqa: RadixAttention
+    -attn_mha: RadixAttention
+    -rotary_emb: RotaryEmbedding
+    
+    +forward(positions, hidden_states, forward_batch)
+    +forward_prepare(...)
+    +forward_core(...)
+}
+
+class DeepseekV2DecoderLayer {
+    -self_attn: DeepseekV2AttentionMLA
+    -mlp: DeepseekV2MLP | DeepseekV2MoE
+    -input_layernorm: RMSNorm
+    -post_attention_layernorm: RMSNorm
+    
+    +forward(positions, hidden_states, forward_batch, residual)
+}
+
+class DeepseekV2Model {
+    -embed_tokens: VocabParallelEmbedding | PPMissingLayer
+    -layers: nn.ModuleList[DeepseekV2DecoderLayer]
+    -norm: RMSNorm | PPMissingLayer
+    
+    +forward(input_ids, positions, forward_batch, input_embeds)
+}
+
+note right of DeepseekV2Model : PP策略：\n第一个rank: embed_tokens=VocabParallelEmbedding\n其他rank: embed_tokens=PPMissingLayer\n最后一个rank: norm=RMSNorm\n其他rank: norm=PPMissingLayer
+
+class DeepseekV2ForCausalLM {
+    -config: PretrainedConfig
+    -model: DeepseekV2Model
+    -lm_head: ParallelLMHead | PPMissingLayer
+    -logits_processor: LogitsProcessor
+    
+    +forward(input_ids, positions, forward_batch, input_embeds)
+    +get_input_embeddings()
+    +load_weights(weights)
+}
+
+note right of DeepseekV2ForCausalLM : PP策略：\n最后一个rank: lm_head=ParallelLMHead\n(或tie_word_embeddings时复用embed_tokens)\n其他rank: lm_head=PPMissingLayer
+
+class DeepseekV3ForCausalLM {
+}
+
+class DeepseekV32ForCausalLM {
+}
+
+' 继承关系
+DeepseekV3ForCausalLM --|> DeepseekV2ForCausalLM
+DeepseekV32ForCausalLM --|> DeepseekV2ForCausalLM
+
+' MoE层继承关系
+FusedMoE <|-- DeepEPMoE
+
+' 分发器继承关系
+BaseDispatcher <|-- DeepEPDispatcher
+_DeepEPDispatcherImplBase <|-- _DeepEPDispatcherImplNormal
+_DeepEPDispatcherImplBase <|-- _DeepEPDispatcherImplLowLatency
+
+' 输出类继承关系
+DispatchOutput <|-- DeepEPNormalDispatchOutput
+DispatchOutput <|-- DeepEPLLDispatchOutput
+CombineInput <|-- DeepEPNormalCombineInput
+CombineInput <|-- DeepEPLLCombineInput
+
+' 组合关系
+DeepseekV2ForCausalLM *-- DeepseekV2Model
+DeepseekV2ForCausalLM *-- ParallelLMHead : lm_head (last rank)
+DeepseekV2ForCausalLM *-- PPMissingLayer : lm_head (non-last rank)
+DeepseekV2Model *-- VocabParallelEmbedding : embed_tokens (first rank)
+DeepseekV2Model *-- PPMissingLayer : embed_tokens (non-first rank)
+DeepseekV2Model *-- RMSNorm : norm (last rank)
+DeepseekV2Model *-- PPMissingLayer : norm (non-last rank)
+DeepseekV2Model *-- "n" DeepseekV2DecoderLayer
+DeepseekV2DecoderLayer *-- DeepseekV2AttentionMLA
+DeepseekV2AttentionMLA *-- ReplicatedLinear : qkv_a_proj
+DeepseekV2AttentionMLA *-- ColumnParallelLinear : q/kv_b_proj
+DeepseekV2AttentionMLA *-- RowParallelLinear : o_proj
+DeepseekV2DecoderLayer *-- "1" DeepseekV2MLP : "或"
+DeepseekV2MLP *-- MergedColumnParallelLinear : gate_up_proj
+DeepseekV2MLP *-- RowParallelLinear : down_proj
+DeepseekV2MLP *-- SiluAndMul : act_fn (SwiGLU激活)
+DeepseekV2DecoderLayer *-- "1" DeepseekV2MoE : "或"
+DeepseekV2MoE *-- MoEGate : gate (路由计算)
+DeepseekV2MoE *-- TopK : topk (专家选择)
+DeepseekV2MoE *-- DeepEPMoE : experts (路由专家实现)
+DeepseekV2MoE *-- DeepEPDispatcher : dispatcher (DeepEP分发器)
+DeepEPDispatcher *-- _DeepEPDispatcherImplNormal : _normal_dispatcher (普通模式)
+DeepEPDispatcher *-- _DeepEPDispatcherImplLowLatency : _low_latency_dispatcher (低延迟模式)
+_DeepEPDispatcherImplNormal ..> DeepEPNormalDispatchOutput : produces
+_DeepEPDispatcherImplLowLatency ..> DeepEPLLDispatchOutput : produces
+_DeepEPDispatcherImplNormal ..> DeepEPNormalCombineInput : consumes
+_DeepEPDispatcherImplLowLatency ..> DeepEPLLCombineInput : consumes
+_DeepEPDispatcherImplBase ..> DeepEPBuffer : uses
+_DeepEPDispatcherImplBase ..> DeepEPConfig : uses
+DeepEPDispatcher *-- DeepEPPDispatchHooks : _deepep_dispatch_hooks
+DeepEPMoE *-- MoERunner : runner
+DeepEPMoE *-- FusedMoEMethodBase : quant_method
+DeepseekV2MoE *-- "1" DeepseekV2MLP : shared_experts
+
+' 依赖关系
+DeepseekV2AttentionMLA ..> AttnForwardMethod
+DeepseekV2AttentionMLA ..> AttentionBackendRegistry
+
+' 关联关系
+DeepseekV2DecoderLayer --> AttnForwardMethod : uses
+
+note right of DeepseekV2AttentionMLA : MLA (Multi-Head Latent Attention)\n核心创新：使用LoRA-style降维投影\n大幅减少KV缓存大小
+
+note right of _DeepEPDispatcherImplBase : DeepEP分发器基类\n提供分发和聚合的基础接口\n管理通信缓冲区和量化配置
+
+note right of _DeepEPDispatcherImplNormal : 普通模式分发器\n用于预填充阶段\n支持异步完成和FP8量化
+
+note right of _DeepEPDispatcherImplLowLatency : 低延迟模式分发器\n用于解码阶段\n支持overlap优化和多种量化格式
+
+note right of DeepEPBuffer : DeepEP缓冲区管理器\n单例模式管理RDMA/NVL缓冲区\n根据模式动态分配缓冲区大小
+
+note right of DeepEPConfig : DeepEP配置管理器\n加载JSON配置文件\n管理分发和聚合的通信参数
+
+note right of DeepEPDispatcher : DeepEP分发器主接口\n根据运行时模式选择实现\n提供统一的dispatch/combine API
+
+note right of MoERunner : MoE计算执行器\n实际执行专家前向计算\n支持量化优化
+
+note right of FusedMoEMethodBase : MoE量化方法\n管理权重和计算量化\n支持FP8/FP4等多种格式
+
+note right of DeepseekV2MoE : 支持路由专家 + 共享专家\n使用DeepEP进行高效token分发\n激活函数：SiluAndMul
+
+note right of SiluAndMul : SwiGLU激活函数核心\n多平台优化：CUDA/NPU/XPU/CPU\n支持量化友好结构
+
+note right of DeepseekV3ForCausalLM : DeepSeek-V3 专用配置
+note right of DeepseekV32ForCausalLM : DeepSeek-V3.2 专用配置
+
+@enduml

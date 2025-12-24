@@ -1,0 +1,71 @@
+@startuml
+
+class TransformersForCausalLM
+
+'------ MoE模块 ------
+
+class FusedMoE {
+    MoE基类
+    Fused意味着对权重融合进行加速（MLP+SwiGLU中gate、up矩阵合并为gate_up）
+    -moe_ep_size、moe_ep_rank
+    -moe_tp_size、moe_tp_rank
+    -num_local_experts 本地专家数量（每个rank管好自己的moe_ep专家、moe_tp分片就行，不需要感知全局）
+    -intermediate_size_per_partition = intermediate_size // moe_tp_size 当前moe_tp_rank的张量维度，根据MOE_TP切分得到
+    +quant_method [FusedMoEMethodBase]
+    +dispatcher [BaseDispatcher]
+}
+
+class DeepEPMoE extends FusedMoE {
+    用于DeepEP加速的MoE模块
+}
+
+class NpuFuseEPMoE extends DeepEPMoE {
+    专用于Ascend+EP的MoE模块
+    +forward(hidden_states, topk_output, ...) -> DispatchOutput 其实就是调用dispatcher.dispatch
+}
+
+'------ dispatcher ------
+
+interface BaseDispatcher {
+    Dispatcher接口定义
+    +dispatch(...) -> DispatchOutput token分发给专家
+    +combine(...) -> torch.Tensor 专家聚合
+}
+
+class NpuFuseEPDispatcher implements BaseDispatcher {
+    专用于Ascend+EP的Dispatcher
+    +dispatch(...) -> DispatchOutput 其实就是调用sgl_kernel_npu.deep_ep.buffer.Buffer.fused_deep_moe
+}
+
+'------ 权重管理/量化推理 ------
+
+interface FusedMoEMethodBase {
+    权重管理/量化推理接口定义
+    +create_weights(layer, num_experts, hidden_size, intermediate_size_per_partition)
+    +apply(layer, x, topk_output, ...)
+}
+
+class NPUW8A8Int8DynamicMoEMethod implements FusedMoEMethodBase {
+    INT8量化MoE模块的权重管理和量化推理
+    +create_weights(...) 创建一个MOE_TP分片
+    +apply(layer, x, topk_output, ...)
+}
+
+'------ DeepEP-Ascend ------
+
+class DeepEPBuffer {
+    DeepEP-Ascend在SGLang中的wrapper
+    +_buffer [sgl_kernel_npu.deep_ep.buffer.Buffer]
+}
+
+class sgl_kernel_npu.deep_ep.buffer.Buffer {
+    DeepEP-Ascend的对外接口
+    +fused_deep_moe(x, topk_idx, topk_weights, gmm1, gmm2) 低时延dispatch+forward+combine（x/gmm1/gmm2分别是input/w13/w2）
+}
+
+FusedMoE *-- FusedMoEMethodBase
+FusedMoE *-- BaseDispatcher
+NpuFuseEPDispatcher ..> DeepEPBuffer
+DeepEPBuffer *-- sgl_kernel_npu.deep_ep.buffer.Buffer
+
+@enduml

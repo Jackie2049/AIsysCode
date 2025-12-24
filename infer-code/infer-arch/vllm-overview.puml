@@ -1,0 +1,794 @@
+@startuml vLLM和vLLM-Ascend V1架构图
+
+title vLLM和vLLM-Ascend V1整体架构
+legend right
+|= 部署模式 |= 客户端类型 |= 说明 |
+| 单进程 | InprocClient | 开发调试，EngineCore在同一进程 |
+| 单EngineCore | AsyncMPClient | 单推理实例，多进程隔离 |
+| 多EngineCore-外部LB | DPAsyncMPClient | K8s部署，每个客户端连特定实例 |
+| 多EngineCore-内部LB | DPLBAsyncMPClient | 本机多进程，客户端内部负载均衡 |
+endlegend
+
+class LLM {
+    对外接口层 (V0/V1共用)
+    +llm_engine: LLMEngine 推理引擎
+    +request_counter: Counter 请求ID计数器
+    +default_sampling_params: SamplingParams 默认采样参数
+    --
+    +__init__(model, tokenizer, dtype, quantization, ...)
+    +generate(prompts, sampling_params, ...) -> List[RequestOutput] 文本生成接口
+    +chat(messages, sampling_params, ...) -> ChatCompletionResponse
+    +encode(texts, ...) -> List[EmbeddingRequestOutput]
+    +embed(texts, ...) -> List[EmbeddingRequestOutput]
+    +score(texts, ...) -> List[ScoringRequestOutput]
+    +get_tokenizer() -> AnyTokenizer
+    +set_tokenizer(tokenizer)
+    +get_default_sampling_params() -> SamplingParams
+    --
+    -_create_engine_args() -> EngineArgs
+    -_validate_and_convert_sampling_params(...)
+    -_validate_and_add_requests(prompts, params, ...) 校验请求并添加到引擎（llm_engine.add_request）
+    -_run_engine(...) 执行推理主循环
+}
+
+class TokenizerGroup {
+    分词器管理组
+    +tokenizer_id: str
+    +tokenizer: AnyTokenizer
+    +lora_tokenizers: LRUCache[int, AnyTokenizer]
+    +enable_lora: bool
+    +max_input_length: Optional[int]
+    --
+    +get_lora_tokenizer(lora_request) -> AnyTokenizer
+    +encode(prompt, ...) -> list[int]
+    +decode(tokens, ...) -> str
+    +get_max_input_len(lora_request) -> Optional[int]
+    --
+    -_raise_if_input_too_long(encoded_tokens, lora_request)
+    -_get_lora_tokenizer(lora_request)
+}
+
+class EngineCoreRequest {
+    引擎核心请求 (V1数据传输对象)
+    +request_id: str
+    +prompt_token_ids: list[int]
+    +mm_inputs: Optional[Sequence[Optional[MultiModalKwargs]]]
+    +mm_hashes: Optional[list[str]]
+    +mm_placeholders: Optional[list[PlaceholderRange]]
+    +sampling_params: Optional[SamplingParams]
+    +pooling_params: Optional[PoolingParams]
+    +eos_token_id: Optional[int]
+    +arrival_time: float
+    +lora_request: Optional[LoRARequest]
+    +cache_salt: Optional[str]
+    +data_parallel_rank: Optional[int]
+    +client_index: int
+    +current_wave: int
+    +priority: int
+}
+
+class EngineCoreOutput {
+    引擎核心输出 (V1数据传输对象)
+    +request_id: str
+    +new_token_ids: list[int]
+    +new_logprobs: Optional[LogprobsLists]
+    +new_prompt_logprobs_tensors: Optional[LogprobsTensors]
+    +pooling_output: Optional[torch.Tensor]
+    +finish_reason: Optional[FinishReason]
+    +stop_reason: Union[int, str, None]
+    +events: Optional[list[EngineCoreEvent]]
+    +kv_transfer_params: Optional[dict[str, Any]]
+    +num_cached_tokens: int
+    --
+    +finished: bool  // 属性
+}
+
+class OutputProcessorOutput {
+    输出处理器输出 (V1数据传输对象)
+    +request_outputs: list[Union[RequestOutput, PoolingRequestOutput]]
+    +reqs_to_abort: list[str]
+}
+
+class InputPreprocessor {
+    输入预处理器
+    +model_config: ModelConfig
+    +tokenizer: Optional[TokenizerGroup]
+    +mm_registry: MultiModalRegistry
+    --
+    +preprocess(prompt, tokenization_kwargs, ...) -> ProcessorInputs
+    +get_tokenizer_group() -> TokenizerGroup
+    +get_bos_token_id(lora_request) -> Optional[int]
+    +get_eos_token_id(lora_request) -> Optional[int]
+    +get_decoder_start_token_id() -> Optional[int]
+    --
+    -_process_decoder_only_prompt(...)
+    -_process_encoder_decoder_prompt(...)
+}
+
+class EngineArgs {
+    引擎层（LLMEngine/AsyncLLM）参数配置
+    +model: str
+    +tokenizer: Optional[str]
+    +dtype: ModelDType
+    +quantization: Optional[QuantizationMethods]
+    +tensor_parallel_size: int
+    +gpu_memory_utilization: float
+    +max_model_len: Optional[int]
+    +block_size: Optional[BlockSize]
+    +scheduler_config: SchedulerConfig
+    +cache_config: CacheConfig
+    +parallel_config: ParallelConfig
+    +load_config: LoadConfig
+    +compilation_config: CompilationConfig
+    --
+    +create_engine_configs() -> VllmConfig
+    +from_cli_args(args) -> EngineArgs
+    --
+    -_validate_args()
+    -_set_default_args()
+}
+
+class AsyncLLM {
+    异步引擎客户端 (V1)
+    前台进程，负责接收请求=>输入预处理=>发给EngineCore处理=>结果后处理
+    +vllm_config: VllmConfig
+    +engine_core_client: EngineCoreClient
+    +processor: Processor Inputs=>EngineCoreRequests
+    +output_processor: OutputProcessor EngineCoreOutput=>RequestOutputs
+    +stat_logger_manager: StatLoggerManager
+    --
+    +add_request(request_id, prompt, params, ...) -> RequestOutputCollector 请求添加到EngineCore
+    +generate(request_id, prompt, sampling_params, ...) -> AsyncGenerator[RequestOutput]
+    +abort_request(request_id)
+    +shutdown()
+    --
+    -_ensure_engine_core_is_running()
+    -_send_engine_core_request(request)
+    -_process_engine_outputs(outputs)
+}
+
+abstract class EngineCoreClient {
+    用于跟EngineCore进行通信的客户端代理
+    --
+    {abstract} +send_request(request: EngineCoreRequest)
+    {abstract} +get_output(engine_rank: int) -> EngineCoreOutputs
+    {abstract} +shutdown()
+    --
+    +make_client(multiprocess_mode, asyncio_mode, ...) -> EngineCoreClient 工厂方法
+}
+
+class InprocClient {
+    同进程客户端 (V0兼容，AsyncLLM/EngineCore在同一进程)
+    EngineCore在同一进程中，直接方法调用
+    +engine_core: EngineCore
+    --
+    +send_request(request: EngineCoreRequest)
+    +get_output() -> EngineCoreOutputs
+    --
+    - 直接调用engine_core.add_request()
+    - 直接调用engine_core.step()
+}
+
+class MPClient {
+    多进程客户端基类 (V1，AsyncLLM/EngineCore是两个进程)
+    基于ZMQ的进程间通信，序列化/反序列化数据
+    +zmq_context: zmq.Context
+    +encoder: MsgpackEncoder
+    +decoder: MsgpackDecoder
+    --
+    +make_async_mp_client(...) 工厂方法选择客户端类型
+    +__init__(...) 调用launch_core_engines拉起EngineCore进程
+    +_connect_to_engine()
+    +_serialize_request(request: EngineCoreRequest)
+    +_deserialize_output() -> EngineCoreOutputs
+}
+
+class SyncMPClient {
+    同步多进程 (LLM类使用)
+    基于同步队列的阻塞式通信
+    +outputs_queue: queue.Queue
+    --
+    +send_request(request: EngineCoreRequest)
+    +get_output() -> EngineCoreOutputs
+    --
+    - 阻塞等待EngineCore响应
+}
+
+class AsyncMPClient {
+    异步多进程 (AsyncLLM类使用)
+    基于asyncio队列的非阻塞通信
+    +outputs_queue: asyncio.Queue
+    --
+    +send_request(request: EngineCoreRequest) -> Future
+    +get_output() -> EngineCoreOutputs
+    --
+    - 支持并发请求处理
+}
+
+class DPAsyncMPClient {
+    数据并行异步客户端 (多EngineCore实例)
+    支持外部负载均衡，默认用于Kubernetes部署
+    +current_wave: int 请求波次号
+    +lb_engines: list[list[int]] 引擎负载统计
+    --
+    +__init__(...) 初始化多个EngineCore连接
+    +_ensure_stats_update_task() 启动统计更新任务
+    --
+    - 与DPCoordinator通信获取负载信息
+}
+
+class DPLBAsyncMPClient {
+    数据并行内部负载均衡客户端
+    客户端内部实现负载均衡，无需外部LB
+    +reqs_in_flight: dict[str, EngineIdentity] 飞行中请求跟踪
+    --
+    +get_core_engine_for_request(request) -> EngineIdentity 选择目标引擎
+    +_handle_request_completion(request_id) 处理请求完成
+    --
+    - 在多个EngineCore间自动分发请求
+}
+
+class DPCoordinator {
+    数据并行协调器进程 (DP>1时启动，独立进程)
+    协调多个EngineCore实例，处理负载均衡和状态同步
+    +proc: multiprocessing.Process 协调器进程
+    +stats_publish_address: str 统计发布地址
+    --
+    +get_stats_publish_address() -> str 获取统计地址
+    +get_engine_socket_addresses() -> tuple[str, str] 获取引擎通信地址
+    --
+    - 收集各EngineCore的负载统计
+    - 广播请求波次同步信号
+    - 协调引擎的运行/暂停状态
+}
+
+class EngineCore {
+    引擎核心服务端进程 (V1)
+    接收EngineCoreRequest，执行推理，产生EngineCoreOutput
+    +vllm_config: VllmConfig
+    +model_executor: Executor
+    +scheduler: Scheduler
+    +kv_cache_manager: KVCacheManager
+    +structured_output_manager: StructuredOutputManager
+    --
+    +add_request(request: EngineCoreRequest)
+    +step() -> tuple[dict[int, EngineCoreOutputs], bool]
+    +shutdown()
+    --
+    -_initialize_kv_caches(vllm_config)
+    -_schedule() -> SchedulerOutput
+    -_execute_scheduler_output(scheduler_output)
+    -_process_model_outputs(model_outputs)
+}
+
+class Processor {
+    请求处理器(V1)
+    负责参数校验，调用InputPreprocessor.preprocess进行tokenizing
+    +vllm_config: VllmConfig
+    +input_preprocessor: InputPreprocessor
+    +tokenizer: TokenizerGroup
+    --
+    +process_inputs(request_id, prompt, params, ...) -> EngineCoreRequest
+    --
+    -_validate_logprobs(params)
+    -_validate_sampling_params(params, lora_request)
+    -_validate_logit_bias(params)
+    -_validate_structured_output(params)
+    -_validate_lora(lora_request)
+    -_validate_model_inputs(inputs, lora_request)
+}
+
+class OutputProcessor {
+    输出处理器 (V1)
+    主要就是负责tokenizing
+    +request_output_collectors: Dict[str, RequestOutputCollector]
+    --
+    +process_outputs(engine_outputs) -> List[RequestOutput]
+    +register_request(request_id, collector)
+    +finish_request(request_id)
+    --
+    -_collect_request_outputs(request, new_token_ids, ...)
+    -_finalize_request_outputs(request_id)
+}
+
+class LLMEngine {
+    引擎兼容层 (V0)
+    +vllm_config: VllmConfig
+    +model_config: ModelConfig
+    +scheduler: Scheduler
+    +model_executor: ExecutorBase
+    +tokenizer: TokenizerGroup
+    +input_preprocessor: InputPreprocessor
+    +output_processor: OutputProcessor
+    +seq_counter: Counter
+    --
+    +from_engine_args(engine_args, ...) -> LLMEngine 工厂方法创建推理引擎（默认使用V1引擎AsyncLLM）
+    +add_request(request_id, prompt, params, ...)
+    +step() -> List[RequestOutput]
+    +abort_request(request_id)
+    --
+    -_initialize_kv_caches()
+    -_process_model_outputs(ctx)
+}
+
+abstract class Executor {
+    执行器抽象 (V1)
+    +vllm_config: VllmConfig
+    +model_config: ModelConfig
+    +parallel_config: ParallelConfig
+    +uses_ray: bool
+    --
+    +collective_rpc(method, timeout, args, kwargs) -> List[Any]
+    +determine_available_memory() -> List[int]
+    +get_kv_cache_specs() -> List[Dict[str, KVCacheSpec]]
+    +initialize_from_config(kv_cache_configs)
+    +register_failure_callback(callback)
+    {abstract} +execute_model(execute_model_req) -> ModelRunnerOutput
+    {abstract} +initialize_cache(kv_cache_configs)
+    {abstract} +get_model() -> nn.Module
+}
+
+class MultiprocExecutor {
+    多进程执行器 (V1)
+    +workers: List[ProcessWorkerWrapper]
+    +zmq_context: zmq.Context
+    +failure_callback: FailureCallback
+    --
+    +collective_rpc(method, ...) -> List[Any]
+    +determine_available_memory() -> List[int]
+    +execute_model(execute_model_req) -> ModelRunnerOutput
+    +initialize_cache(kv_cache_configs)
+    +shutdown()
+    --
+    -_start_workers()
+    -_monitor_workers()
+    -_handle_worker_failure()
+}
+
+class RayDistributedExecutor {
+    Ray分布式执行器 (V1)
+    +workers: List[RayWorkerWrapper]
+    +ray_cluster: RayCluster
+    --
+    +collective_rpc(method, ...) -> List[Any]
+    +determine_available_memory() -> List[int]
+    +execute_model(execute_model_req) -> ModelRunnerOutput
+    +initialize_cache(kv_cache_configs)
+    --
+    -_init_ray_cluster()
+    -_start_ray_workers()
+}
+
+abstract class ExecutorBase {
+    执行器基类 (V0)
+    +vllm_config: VllmConfig
+    +model_config: ModelConfig
+    +parallel_config: ParallelConfig
+    +uses_ray: bool
+    --
+    +collective_rpc(method, timeout, args, kwargs) -> List[Any]
+    +determine_num_available_blocks() -> Tuple[int, int]
+    +execute_model(execute_model_req) -> List[SamplerOutput]
+    +initialize_cache(num_gpu_blocks, num_cpu_blocks)
+    +get_model() -> nn.Module
+    {abstract} +_init_executor()
+}
+
+Executor <|-- MultiprocExecutor
+Executor <|-- RayDistributedExecutor
+
+abstract class WorkerBase {
+    工作器基类 (V1)
+    +vllm_config: VllmConfig
+    +model_runner: GPUModelRunner|XPUModelRunner|TPUModelRunner
+    +kv_cache_manager: KVCacheManager
+    +device: torch.device
+    --
+    +execute_model(execute_model_req) -> ModelRunnerOutput
+    +get_model() -> nn.Module
+    +initialize_from_config(kv_cache_configs)
+    +determine_available_memory() -> int
+    +get_kv_cache_spec() -> Dict[str, KVCacheSpec]
+    {abstract} +init_device()
+    {abstract} +load_model()
+    {abstract} +compile_or_warm_up_model()
+}
+
+class GPUWorker {
+    GPU工作器 (V1)
+    +gpu_model_runner: GPUModelRunner
+    +gpu_memory_monitor: GPUMemoryMonitor
+    --
+    +init_device()
+    +load_model()
+    +compile_or_warm_up_model()
+    +execute_model(...) -> ModelRunnerOutput
+    +determine_available_memory() -> int
+    --
+    -_init_cuda_context()
+    -_warm_up_gpu()
+}
+
+class CPUWorker {
+    CPU工作器 (V1)
+    +cpu_model_runner: CPUModelRunner
+    --
+    +init_device()
+    +load_model()
+    +compile_or_warm_up_model()
+    +execute_model(...) -> ModelRunnerOutput
+    --
+    -_init_cpu_affinity()
+    -_optimize_cpu_threads()
+}
+
+class XPUWorker {
+    XPU工作器 (V1)
+    +xpu_model_runner: XPUModelRunner
+    --
+    +init_device()
+    +load_model()
+    +compile_or_warm_up_model()
+    --
+    -_init_xpu_context()
+}
+
+class TPUWorker {
+    TPU工作器 (V1)
+    +tpu_model_runner: TPUModelRunner
+    +tpu_mesh: TPU_Mesh
+    --
+    +init_device()
+    +load_model()
+    +compile_or_warm_up_model()
+    --
+    -_init_tpu_mesh()
+    -_configure_tpu_topology()
+}
+
+class NPUWorker {
+    NPU工作器 (vLLM-Ascend)
+    +npu_model_runner: NPUModelRunner
+    +cann_context: CANNContext
+    --
+    +init_device()
+    +load_model()
+    +compile_or_warm_up_model()
+    +execute_model(...) -> ModelRunnerOutput
+    --
+    -_init_npu_context()
+    -_init_cann_ops()
+    -_warm_up_npu()
+}
+
+WorkerBase <|-- GPUWorker
+WorkerBase <|-- CPUWorker
+WorkerBase <|-- XPUWorker
+WorkerBase <|-- TPUWorker
+WorkerBase <|-- NPUWorker
+
+abstract class ModelLoader {
+    +load_config: LoadConfig
+    --
+    {abstract} +download_model(model_config)
+    {abstract} +load_weights(model, model_config)
+    +load_model(vllm_config, model_config) -> nn.Module
+}
+
+class DefaultLoader {
+    --
+    +download_model(model_config)
+    +load_weights(model, model_config)
+}
+
+class BitsAndBytesLoader {
+    --
+    +download_model(model_config)
+    +load_weights(model, model_config)
+}
+
+class GGUFLoader {
+    --
+    +download_model(model_config)
+    +load_weights(model, model_config)
+}
+
+ModelLoader <|-- DefaultLoader
+ModelLoader <|-- BitsAndBytesLoader
+ModelLoader <|-- GGUFLoader
+
+interface SchedulerInterface {
+    +schedule() -> SchedulerOutput
+    +update_from_output(scheduler_output, model_output)
+    +get_num_unfinished_requests() -> int
+    +has_unfinished_requests() -> bool
+    {abstract} +reset_prefix_cache()
+    {abstract} +get_prefix_cache_hit_rate() -> float
+}
+
+class Scheduler {
+    调度器实现 (V1)
+    +vllm_config: VllmConfig
+    +kv_cache_manager: KVCacheManager
+    +encoder_cache_manager: EncoderCacheManager
+    +request_queue: RequestQueue
+    +structured_output_manager: StructuredOutputManager
+    --
+    +schedule() -> SchedulerOutput
+    +update_from_output(scheduler_output, model_output)
+    +add_request(request)
+    +abort_request(request_id)
+    +get_num_unfinished_requests() -> int
+    +has_unfinished_requests() -> bool
+    --
+    -_schedule_running()
+    -_schedule_waiting()
+    -_schedule_swapped()
+}
+
+class KVCacheManager {
+    KV缓存管理器 (V1)
+    +kv_cache_config: KVCacheConfig
+    +block_pool: BlockPool
+    +kv_connector: KVConnectorBase_V1
+    --
+    +allocate_slots(request, num_tokens) -> AllocStatus
+    +free_slots(request)
+    +get_kv_cache_profile() -> Dict
+    +get_kv_cache_size() -> int
+    --
+    -_allocate_blocks(num_blocks)
+    -_free_blocks(blocks)
+}
+
+class EncoderCacheManager {
+    编码器缓存管理器 (V1)
+    +encoder_budget: int
+    +encoder_cache: Dict
+    --
+    +allocate_slots(request, num_tokens) -> AllocStatus
+    +free_slots(request)
+    +get_encoder_cache_profile() -> Dict
+    --
+    -_evict_if_needed()
+    -_compute_budget(requests)
+}
+
+class AsyncScheduler {
+    异步调度器 (V1)
+    +scheduler: Scheduler
+    +event_loop: asyncio.AbstractEventLoop
+    --
+    +schedule_async() -> Coroutine[SchedulerOutput]
+    +update_from_output_async(scheduler_output, model_output)
+    --
+    -_run_scheduler_in_thread()
+    -_handle_scheduler_result()
+}
+
+SchedulerInterface <|.. Scheduler
+Scheduler *-- KVCacheManager : 管理KV缓存
+Scheduler *-- EncoderCacheManager : 管理编码器缓存
+AsyncScheduler *-- Scheduler : 包装
+
+interface AllocStatus {
+    +OK
+    +LATER
+    +NEVER
+}
+
+abstract class AttentionBackend {
+    +accept_output_buffer: bool
+    --
+    {static} +get_name() -> str
+    {static} +get_impl_cls() -> Type[AttentionImpl]
+    {static} +get_builder_cls() -> Type[AttentionMetadataBuilder]
+    {static} +get_kv_cache_shape(...) -> Tuple[int, ...]
+}
+
+class FlashAttentionBackend {
+    --
+    {static} +get_name() -> str
+    {static} +get_impl_cls() -> Type[FlashAttentionImpl]
+    {static} +get_builder_cls() -> Type[FlashAttentionMetadataBuilder]
+}
+
+class XFormersBackend {
+    --
+    {static} +get_name() -> str
+    {static} +get_impl_cls() -> Type[XFormersAttentionImpl]
+    {static} +get_builder_cls() -> Type[XFormersAttentionMetadataBuilder]
+}
+
+class AscendAttentionBackend {
+    +accept_output_buffer: bool = True
+    --
+    {static} +get_name() -> str
+    {static} +get_impl_cls() -> Type[AscendAttentionBackendImpl]
+    {static} +get_builder_cls() -> Type[AscendAttentionMetadataBuilder]
+}
+
+AttentionBackend <|-- FlashAttentionBackend
+AttentionBackend <|-- XFormersBackend
+AttentionBackend <|-- AscendAttentionBackend
+
+abstract class Platform {
+    +device_name: str
+    +device_type: str
+    +supported_quantization: List[str]
+    --
+    +is_sleep_mode_available() -> bool
+    +get_device_communicator_cls() -> Type[DeviceCommunicator]
+    +get_device() -> torch.device
+    +inference_mode()
+    +synchronize()
+    +mem_get_info() -> Tuple[int, int]
+    +tensors_allocated() -> bool
+}
+
+class CUDA {
+    +device_name: str = "cuda"
+    +device_type: str = "cuda"
+    +supported_quantization: List[str]
+    --
+    +is_sleep_mode_available() -> bool
+    +get_device_communicator_cls() -> Type[DeviceCommunicator]
+    +get_device() -> torch.device
+    +inference_mode()
+    +synchronize()
+    +mem_get_info() -> Tuple[int, int]
+    +tensors_allocated() -> bool
+}
+
+class NPUPlatform {
+    +device_name: str = "npu"
+    +device_type: str = "npu"
+    +simple_compile_backend: str = "eager"
+    +ray_device_key: str = "NPU"
+    +device_control_env_var: str = "ASCEND_RT_VISIBLE_DEVICES"
+    +dispatch_key: str = "PrivateUse1"
+    +supported_quantization: List[str]
+    --
+    +is_sleep_mode_available() -> bool
+    +get_pass_manager_cls() -> str
+    +get_device_communicator_cls() -> Type[DeviceCommunicator]
+    +get_device() -> torch.device
+    +inference_mode()
+    +synchronize()
+    +mem_get_info() -> Tuple[int, int]
+    +tensors_allocated() -> bool
+    +device_specific_env_setup()
+    +get_model_loader_cls_map() -> Dict[str, Type[ModelLoader]]
+}
+
+Platform <|-- CUDA
+Platform <|-- NPUPlatform
+
+class DeviceCommunicator {
+    --
+    +all_reduce(tensor, op, group) -> torch.Tensor
+    +all_gather(tensor, group) -> List[torch.Tensor]
+    +reduce_scatter(tensor, op, group) -> torch.Tensor
+    +barrier(group)
+}
+
+class NcclCommunicator {
+    +nccl_comm: ncclComm_t
+    --
+    +all_reduce(tensor, op, group) -> torch.Tensor
+    +all_gather(tensor, group) -> List[torch.Tensor]
+    +reduce_scatter(tensor, op, group) -> torch.Tensor
+    +barrier(group)
+}
+
+class PyHcclCommunicator {
+    +hccl_comm: hcclComm_t
+    --
+    +all_reduce(tensor, op, group) -> torch.Tensor
+    +all_gather(tensor, group) -> List[torch.Tensor]
+    +reduce_scatter(tensor, op, group) -> torch.Tensor
+    +barrier(group)
+}
+
+DeviceCommunicator <|-- NcclCommunicator
+DeviceCommunicator <|-- PyHcclCommunicator
+
+LLM *-- LLMEngine : V0引擎
+LLM *-- AsyncLLM : V1引擎（默认）
+LLM ..> EngineArgs : 创建配置参数
+EngineArgs ..> AsyncLLM : 配置V1引擎
+EngineArgs ..> LLMEngine : 配置V0引擎
+LLMEngine *-- TokenizerGroup : 使用分词器管理
+LLMEngine *-- InputPreprocessor : 输入预处理
+InputPreprocessor *-- TokenizerGroup : 持有分词器组
+'AsyncLLM *-- TokenizerGroup : 使用分词器管理
+AsyncLLM *-- Processor : 输入处理
+AsyncLLM *-- OutputProcessor : 输出处理
+AsyncLLM *-- EngineCoreClient : 引擎通信
+TokenizerGroup *-- AnyTokenizer : 管理基础分词器
+
+EngineCoreClient <|-- InprocClient : V0兼容
+EngineCoreClient <|-- MPClient : 多进程通信
+MPClient <|-- SyncMPClient : 同步通信
+MPClient <|-- AsyncMPClient : 异步通信
+AsyncMPClient <|-- DPAsyncMPClient : 数据并行-外部LB
+AsyncMPClient <|-- DPLBAsyncMPClient : 数据并行-内部LB
+MPClient ..> launch_core_engines : 调用启动EngineCore进程
+launch_core_engines ..> DPCoordinator : DP>1时启动协调器进程
+Processor *-- InputPreprocessor : 输入预处理
+Processor ..> EngineCoreRequest : 生成请求对象
+EngineCoreClient ..> EngineCoreRequest : 发送请求对象
+EngineCore ..> EngineCoreRequest : 接收请求对象
+EngineCore ..> EngineCoreOutput : 生成输出对象
+EngineCoreClient ..> EngineCoreOutput : 接收输出对象
+OutputProcessor ..> EngineCoreOutput : 消费输出对象
+OutputProcessor ..> OutputProcessorOutput : 生成处理器输出
+AsyncLLM ..> OutputProcessorOutput : 消费处理器输出
+OutputProcessor *-- IncrementalDetokenizer : 增量解码
+OutputProcessor *-- LogprobsProcessor : Log概率处理
+EngineCore *-- Executor : 使用执行器
+Executor *-- WorkerBase : 管理工作器
+WorkerBase ..> ModelLoader : 加载模型
+EngineCore *-- Scheduler : 使用调度器
+Scheduler *-- KVCacheManager : 管理KV缓存
+Scheduler *-- EncoderCacheManager : 管理编码器缓存
+Scheduler *-- AsyncScheduler : 异步调度
+EngineCore *-- AttentionBackend : 执行注意力计算
+NPUPlatform ..> AscendAttentionBackend : NPU特定注意力后端
+NPUPlatform ..> PyHcclCommunicator : NPU设备通信器
+NPUPlatform ..> NPUWorker : NPU工作器
+
+' 多DP场景通信关系
+DPCoordinator --> EngineCore : 广播波次同步信号
+EngineCore --> DPCoordinator : 上报负载统计信息
+DPAsyncMPClient --> DPCoordinator : 订阅负载统计
+DPLBAsyncMPClient --> DPCoordinator : 订阅负载统计
+DPAsyncMPClient -.-> EngineCore : 多实例连接 (外部LB)
+DPLBAsyncMPClient --> EngineCore : 多实例连接 (内部LB)
+
+class VllmConfig {
+    +model_config: ModelConfig
+    +cache_config: CacheConfig
+    +parallel_config: ParallelConfig
+    +scheduler_config: SchedulerConfig
+    +device_config: DeviceConfig
+    +speculative_config: SpeculativeConfig
+    +load_config: LoadConfig
+    +lora_config: LoRAConfig
+    +decoding_config: DecodingConfig
+    +observability_config: ObservabilityConfig
+}
+
+EngineArgs --> VllmConfig : 创建配置
+LLMEngine --> VllmConfig : 配置
+ExecutorBase --> VllmConfig : 配置
+WorkerBase --> VllmConfig : 配置
+Scheduler --> VllmConfig : 配置
+
+note right of LLM : 主要用户API接口，包装底层引擎提供简化的推理接口
+note right of TokenizerGroup : 分词器管理组，支持LoRA分词器缓存和多模型分词器管理
+note right of EngineArgs : 引擎配置参数类，统一管理所有引擎配置选项
+note right of LLMEngine : V0引擎兼容层，通过from_engine_args工厂方法创建，支持V0/V1自动选择\n• 环境变量VLLM_USE_V1控制版本选择 (默认=1启用V1)\n• _is_v1_supported_oracle()方法检查兼容性\n• 基于模型架构、硬件平台、配置参数自动决策
+note right of AsyncLLM : V1异步引擎客户端，使用ZMQ与EngineCore通信
+note right of EngineCore : V1引擎核心服务端，负责调度和执行
+note right of Processor : V1请求处理器和验证器，负责参数验证、输入预处理、格式转换等核心功能
+note right of EngineCoreRequest : V1架构中Processor→EngineCoreClient→EngineCore的数据传输对象，封装完整的推理请求信息
+note right of EngineCoreOutput : V1架构中EngineCore→EngineCoreClient→OutputProcessor的数据传输对象，包含推理结果和新生成的token
+note right of OutputProcessorOutput : V1架构中OutputProcessor的输出对象，包含格式化的RequestOutput和需要终止的请求列表
+note right of EngineCoreClient : V1通信桥梁，负责AsyncLLM与EngineCore之间的ZMQ进程间通信，管理请求发送和响应接收
+note right of OutputProcessor : V1输出处理器，将EngineCoreOutputs转换为用户友好的RequestOutput格式
+note right of InputPreprocessor : 输入预处理器，支持文本编码、多模态处理、token ID管理和格式转换
+note right of IncrementalDetokenizer : 增量解码器，支持流式文本生成
+note right of LogprobsProcessor : Log概率处理器，计算token概率分布
+note right of SchedulerInterface : V1调度器接口，定义调度行为规范
+note right of Scheduler : V1调度器实现，支持连续批处理和缓存管理
+note right of KVCacheManager : V1 KV缓存管理器，更精细的内存管理
+note right of Executor : V1执行器抽象，支持多种分布式后端
+note right of WorkerBase : V1工作器基类，更细化的硬件支持
+note right of AttentionBackend : 注意力机制后端，支持多种优化实现
+note right of NPUPlatform : 昇腾NPU平台适配，华为定制优化
+note right of DPCoordinator : 数据并行协调器，仅在DP>1时启动rank 0进程\n• 收集各EngineCore的负载统计(等待/运行队列长度)\n• 广播请求波次同步信号，协调引擎运行/暂停状态\n• 支持外部LB和内部LB两种负载均衡模式
+note right of DPAsyncMPClient : 数据并行异步客户端，支持多EngineCore实例\n• 默认用于外部负载均衡(Kubernetes one-pod-per-rank)\n• 每个客户端连接到特定的DP rank\n• 通过DPCoordinator获取全局负载信息
+note right of DPLBAsyncMPClient : 数据并行内部负载均衡客户端\n• 客户端内部实现负载均衡，无需外部LB\n• 在多个EngineCore间自动分发请求\n• 维护请求路由表，支持请求追踪和完成处理
+
+@enduml

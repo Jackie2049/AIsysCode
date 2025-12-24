@@ -2,6 +2,10 @@
 cd train-code
 git clone https://github.com/NVIDIA/Megatron-LM.git
 
+# verl
+cd train-code
+git clone https://github.com/volcengine/verl.git
+
 # --- infer code ---
 
 # vLLM
