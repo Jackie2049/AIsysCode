@@ -2,39 +2,52 @@
 
 title Megatron-LM完整架构图（包含并行实现和训练入口）
 
-' ================= 配置系统 =================
-package "配置系统" as config {
+' ================= 规格系统 =================
+package "规格系统" as config {
     class TransformerConfig {
-        核心配置类，包含所有transformer相关参数
-        + num_layers: int
-        + hidden_size: int
-        + num_attention_heads: int
-        + attention_dropout: float
-        + hidden_dropout: float
-        + ffn_hidden_size: int
-        + kv_channels: int
-        + num_query_groups: int
-        + activation_func: Callable
-        + layernorm_epsilon: float
-        + add_bias_linear: bool
-        + fp32_residual_connection: bool
-        + apply_query_key_layer_scaling: bool
-        + attention_softmax_in_fp32: bool
-        + gated_linear_unit: bool
-        + rotary_interleaved: bool
-        + normalization: str
-        + qk_layernorm: bool
-        + moe_router_topk: int
-        + moe_num_experts: int
-        + fp8: str
-        + fp8_recipe: str
-        + recompute_granularity: str
-        + cuda_graph_impl: str
+        模型配置类（包括Transformer架构、正则、激活函数、位置编码等参数）
+        ' == 模型架构 ==
+        + num_layers: int Transformer层数
+        + hidden_size: int 隐藏层维度
+        + num_attention_heads: int 注意力头数
+        + ffn_hidden_size: int FFN隐藏层维度
+        + kv_channels: int KV投影维度
+        + num_query_groups: int 查询组数（GQA）
+        ' == 正则化 ==
+        + hidden_dropout: float 隐藏层dropout
+        + attention_dropout: float 注意力dropout
+        + layernorm_epsilon: float LayerNorm epsilon
+        ' == 激活函数 ==
+        + activation_func: Callable 激活函数
+        + gated_linear_unit: bool 是否使用GLU
+        ' == 注意力配置 ==
+        + attention_backend: AttnBackend 注意力后端
+        + apply_query_key_layer_scaling: bool 是否应用QK缩放
+        + attention_softmax_in_fp32: bool 注意力softmax使用FP32
+        + qk_layernorm: bool 是否对QK应用LayerNorm
+        ' == RoPE配置 ==
+        + rotary_interleaved: bool RoPE交错模式
+        + rope_scaling: bool 是否启用RoPE缩放
+        ' == 其他配置 ==
+        + add_bias_linear: bool 线性层是否添加bias
+        + fp32_residual_connection: bool 残差连接使用FP32
+        + normalization: str 归一化类型
+        ' == MoE配置 ==
+        + moe_router_topk: int MoE路由top-k
+        + moe_num_experts: int MoE专家数
+        + mtp_num_layers: int MTP层数
+        ' == 精度配置 ==
+        + fp8: str FP8配置
+        + fp8_recipe: str FP8 recipe
+        ' == 优化配置 ==
+        + recompute_granularity: str 重计算粒度
+        + cuda_graph_impl: str CUDA图实现
         --
-        + __post_init__()
+        + __post_init__() 配置后处理
     }
 
     class ModelParallelConfig {
+        模型并行配置类（包括各种并行度、性能优化、初始化相关参数）
         + tensor_model_parallel_size: int
         + pipeline_model_parallel_size: int
         + virtual_pipeline_model_parallel_size: int
@@ -62,14 +75,158 @@ package "配置系统" as config {
     TransformerConfig --|> ModelParallelConfig
 }
 
+' ================= 模块规格 =================
+package "模型规格 & 模型构造" as module_config {
+
+    class ModuleSpec {
+        Module规格（模块类型+参数维度+子模块规格）
+        submodules字段可以是各种Submodules规格类，从而实现递归嵌套
+        --
+        + module: Union[Tuple, type] 模块类型
+        + params: dict 参数规格
+        + submodules: type 子模块规格类（可递归嵌套各种Submodules）
+    }
+
+    class build_module {
+        模块实例化函数，根据ModuleSpec创建对应的模块实例（工厂模式）
+        --
+        + build_module(spec_or_module, *args, **kwargs) -> Module
+    }
+
+    class TransformerBlockSubmodules {
+        Transformer块子模块规格类
+        定义transformer块的层规格和层归一化规格
+        + layer_specs: List[ModuleSpec] Transformer层规格列表
+        + layer_norm: Optional[Union[ModuleSpec, torch.nn.Module]] 层归一化规格
+    }
+
+    class TransformerLayerSubmodules {
+        TransformerLayer规格类（LayerNorm+Attention+MLP）
+        各字段可以是ModuleSpec类型，从而实现递归嵌套
+        + input_layernorm: ModuleSpec (输入层归一化)
+        + self_attention: ModuleSpec (自注意力机制)
+        + self_attn_bda: ModuleSpec (自注意力后的bias-dropout-add)
+        + pre_mlp_layernorm: ModuleSpec (MLP前的层归一化)
+        + mlp: ModuleSpec (多层感知机)
+        + mlp_bda: ModuleSpec (MLP后的bias-dropout-add)
+        --
+        ' 默认使用IdentityOp作为占位符，支持递归ModuleSpec嵌套
+    }
+
+    class SelfAttentionSubmodules {
+        SelfAttention子模块规格类
+        定义自注意力机制的各个组件规格
+        + linear_qkv: ModuleSpec (QKV线性变换)
+        + core_attention: ModuleSpec (注意力核心计算)
+        + linear_proj: ModuleSpec (输出投影)
+        + q_layernorm: ModuleSpec (Q的层归一化，可选)
+        + k_layernorm: ModuleSpec (K的层归一化，可选)
+        --
+        ' 各字段可为ModuleSpec，支持灵活规格
+    }
+
+    class MLPSubmodules {
+        MLP子模块规格类
+        定义多层感知机的组件规格
+        + linear_fc1: ModuleSpec (第一层线性变换)
+        + activation_func: ModuleSpec (激活函数)
+        + linear_fc2: ModuleSpec (第二层线性变换)
+        --
+        ' 支持Transformer MLP的完整规格
+    }
+
+    class CrossAttentionSubmodules {
+        CrossAttention子模块规格类
+        定义交叉注意力机制的组件规格
+        + linear_q: ModuleSpec (Query线性变换)
+        + linear_kv: ModuleSpec (Key-Value线性变换)
+        + core_attention: ModuleSpec (注意力核心计算)
+        + linear_proj: ModuleSpec (输出投影，可选)
+        --
+        ' 用于encoder-decoder架构
+    }
+
+    class MoESubmodules {
+        Mixture-of-Experts子模块规格类
+        定义MoE层面的组件规格
+        + router: ModuleSpec (路由器)
+        + experts: ModuleSpec (专家网络)
+        + shared_experts: ModuleSpec (共享专家，可选)
+        --
+        ' 支持MoE模型的规格
+    }
+
+    class MLASelfAttentionSubmodules {
+        Multi-Latent Attention子模块规格类
+        定义MLA机制的组件规格（更高效的注意力）
+        + linear_q_proj: ModuleSpec (Query投影)
+        + linear_q_down_proj: ModuleSpec (Query下投影)
+        + linear_q_up_proj: ModuleSpec (Query上投影)
+        + linear_kv_down_proj: ModuleSpec (KV下投影)
+        + linear_kv_up_proj: ModuleSpec (KV上投影)
+        + core_attention: ModuleSpec (注意力核心计算)
+        + linear_proj: ModuleSpec (输出投影)
+        + q_layernorm: ModuleSpec (Q归一化)
+        + kv_layernorm: ModuleSpec (KV归一化)
+        --
+        ' MLA优化版本，支持更高效的注意力计算
+    }
+
+    class _get_block_submodules {
+        创建TransformerBlockSubmodules实例对象的辅助函数
+        --
+        + _get_block_submodules(config, spec, vp_stage, pp_rank) -> TransformerBlockSubmodules
+    }
+
+    class get_gpt_layer_local_spec {
+        递归生成整个模型规格（ModuleSpec）
+        --
+        + get_gpt_layer_local_spec(...) -> ModuleSpec
+        + 返回从整体到局部递归嵌套的ModuleSpec
+    }
+
+    note right
+        <b>递归嵌套规格示例：</b>
+        return ModuleSpec(
+            module=TransformerLayer,
+            submodules=TransformerLayerSubmodules(
+                input_layernorm=layer_norm,
+                self_attention=ModuleSpec(               // 递归：ModuleSpec嵌套在TransformerLayerSubmodules中
+                    module=SelfAttention,
+                    params={"attn_mask_type": AttnMaskType.causal},
+                    submodules=SelfAttentionSubmodules(  // 递归：submodules字段可以是各种Submodules规格类
+                        linear_qkv=backend.column_parallel_linear(),
+                        core_attention=backend.core_attention(),
+                        linear_proj=backend.row_parallel_linear(),
+                        q_layernorm=(
+                            L2Norm if qk_l2_norm else (qk_norm if qk_layernorm else IdentityOp)
+                        ),
+                        k_layernorm=(
+                            L2Norm if qk_l2_norm else (qk_norm if qk_layernorm else IdentityOp)
+                        ),
+                    ),
+                ),
+                self_attn_bda=get_bias_dropout_add,
+                pre_mlp_layernorm=layer_norm,
+                mlp=mlp,                              // 另一个ModuleSpec实例
+                mlp_bda=get_bias_dropout_add,
+                sharded_state_dict_keys_map={
+                    "input_layernorm.": "self_attention.linear_qkv.layer_norm_",
+                    "pre_mlp_layernorm.": "mlp.linear_fc1.layer_norm_",
+                },
+            ),
+        )
+    end note
+}
+
 ' ================= 核心模块 =================
-package "核心模块" as core {
-    class TransformerBlock {
+package "模型模块" as core {
+    class TransformerBlock extends GraphableMegatronModule {
         Transformer模块，包含多个Transformer层
-        - layers: ModuleList
-        - final_layernorm: Module
-        - config: TransformerConfig
-        - submodules: TransformerBlockSubmodules
+        + layers: ModuleList
+        + final_layernorm: Module
+        + config: TransformerConfig
+        + submodules: TransformerBlockSubmodules （子模块规格，self.build_layer时候要使用）
         --
         + __init__(config, spec, post_layer_norm, pre_process, post_process)
         + _build_layers()   构造各层
@@ -77,95 +234,73 @@ package "核心模块" as core {
         + _checkpointed_forward(...) 激活值重计算（activation checkpoint）
     }
 
-    ' 继承关系
-    GraphableMegatronModule <|-- TransformerBlock
-
-    class BaseTransformerLayer {
+    class BaseTransformerLayer extends TransformerLayer {
         ' 抽象基类，为TransformerLayer提供接口
     }
 
-    class TransformerLayerSubmodules {
-        Transformer层子模块配置类（建筑蓝图）
-        - input_layernorm: ModuleSpec (输入层归一化)
-        - self_attention: ModuleSpec (自注意力机制)
-        - self_attn_bda: ModuleSpec (自注意力后的bias-dropout-add)
-        - pre_mlp_layernorm: ModuleSpec (MLP前的层归一化)
-        - mlp: ModuleSpec (多层感知机)
-        - mlp_bda: ModuleSpec (MLP后的bias-dropout-add)
-        --
-        ' 默认使用IdentityOp作为占位符
-    }
-
-    class TransformerLayer {
+    class TransformerLayer extends GraphableMegatronModule {
         单个Transformer层（实体建筑）
-        - submodules: TransformerLayerSubmodules (子模块配置)
-        - attention: Module
-        - mlp: Module
-        - input_layernorm: Module
-        - pre_mlp_layernorm: Module
-        - config: TransformerConfig
+        + submodules: TransformerLayerSubmodules (子模块规格)
+        + attention: Module
+        + mlp: Module
+        + input_layernorm: Module
+        + pre_mlp_layernorm: Module
+        + config: TransformerConfig
         --
         + __init__(config, layer_number, attention_mask_type)
         + forward(hidden_states, attention_mask, rotary_pos_emb)
     }
 
     class SelfAttention {
-        - linear_qkv: Module
-        - linear_proj: Module
-        - core_attention: Module
-        - config: TransformerConfig
+        + linear_qkv: Module
+        + linear_proj: Module
+        + core_attention: Module
+        + config: TransformerConfig
         --
         + __init__(config, submodules, layer_number)
         + forward(hidden_states, attention_mask, rotary_pos_emb)
     }
 
     class MLP {
-        - linear_fc1: Module
-        - linear_fc2: Module
-        - config: TransformerConfig
+        + linear_fc1: Module
+        + linear_fc2: Module
+        + config: TransformerConfig
         --
         + __init__(config, submodules)
         + forward(hidden_states)
     }
 
-    ' 继承关系
-    GraphableMegatronModule <|-- TransformerLayer
-    BaseTransformerLayer <|-- TransformerLayer
-
-    TransformerBlock *-- TransformerLayer
-    TransformerLayer *-- SelfAttention
-    TransformerLayer *-- MLP
 }
 
 ' ================= 模型架构 =================
 package "模型架构" as models {
     class torch.nn.Module
 
-    class MegatronModule {
+    class MegatronModule extends torch.nn.Module {
         所有Megatron模型的基类
         对torch.nn.Module的扩展以支持Megatron Pipeline
-        - config: TransformerConfig
+        + config: TransformerConfig
         --
         + __init__(config)
         + state_dict_for_save_checkpoint(prefix, keep_vars) 获取state_dict
         + sharded_state_dict(prefix, sharded_offsets, metadata) state_dict分片
     }
 
-    class GraphableMegatronModule {
+    class GraphableMegatronModule extends MegatronModule {
         --
         支持基于CUDAgraph的Capture-Replay
         目前只支持TransformerLayer和MambaLayer
     }
 
-    class Float16Module {
+    class Float16Module extends MegatronModule {
         FP16/FP32或BF16/FP32混合精度训练包装器
         精度转换包装器（单精度：FP16/FP32，双精度：FP32）
         在Megatron Pipeline第一阶段将输入转换为半精度，最后阶段可选转换回FP32
-        - config: TransformerConfig
-        - fp16: bool (是否使用FP16)
-        - bf16: bool (是否使用BF16，FP16/BF16只能二选一)
-        - module: torch.nn.Module (包装的半精度模型)
-        - float16_convertor: Callable (精度转换函数)
+        + config: TransformerConfig
+        + fp16: bool (是否使用FP16)
+        + bf16: bool (是否使用BF16，FP16/BF16只能二选一)
+        + module: torch.nn.Module (包装的半精度模型)
+        + float16_convertor: Callable (精度转换函数)
         --
         + __init__(config, module) 包装模型为半精度(FP16或BF16)
         + forward(*inputs, fp32_output=True, **kwargs) 执行前向传播，支持可选输出转换
@@ -173,49 +308,37 @@ package "模型架构" as models {
         + sharded_state_dict(prefix, *args, **kwargs) 获取分片的state_dict
     }
 
-    class LanguageModule {
+    class LanguageModule extends MegatronModule {
         语言模型辅助功能基类，提供注意力配置、损失计算、权重管理等通用功能
         核心功能：配置注意力后端、计算LM损失函数、管理嵌入层、处理state_dict分片
-        - config: TransformerConfig
-        - pg_collection: ProcessGroupCollection
-        - vp_stage: Optional[int]
-        - vp_size: int
+        + config: TransformerConfig
+        + pg_collection: ProcessGroupCollection
+        + vp_stage: Optional[int]
+        + vp_size: int
         --
         + __init__(config, pg_collection)
         + _set_attention_backend() 配置注意力后端（FlashAttn/FusedAttn/UnfusedAttn/auto/local）
         + compute_language_model_loss(labels, logits) 计算语言模型交叉熵损失
-        + setup_embeddings_and_output_layer() 设置嵌入层和输出层（权重可以共享管理）
+        + setup_embeddings_and_output_layer() 设置embedding和output层权重共享（可选）
         + sharded_state_dict(prefix, sharded_offsets, metadata) 分布式状态字典处理
     }
 
-    class GPTModel {
+    class GPTModel extends LanguageModule {
         GPT语言模型实现
-        - embedding: LanguageModelEmbedding
-        - rotary_pos_emb: RotaryEmbedding
-        - decoder: TransformerBlock
-        - mtp: MultiTokenPredictionBlock (可选)
-        - output_layer: ColumnParallelLinear
+        + preprocess: bool 是否进行embedding（影响PP）
+        + embedding: LanguageModelEmbedding
+        + rotary_pos_emb: RotaryEmbedding
+        + decoder: TransformerBlock
+        + mtp: MultiTokenPredictionBlock (可选)
+        + output_layer: ColumnParallelLinear
+        + postprocess: bool 是否进行hidden_states=>logits（影响PP）
+        + share_embeddings_and_output_weights: bool 是否共享embedding和output权重
         --
         + __init__(config, transformer_layer_spec, vocab_size, max_sequence_length) 模型构造
         + forward(input_ids, position_ids, attention_mask, labels) 前向
     }
 
-    ' 继承关系
-    torch.nn.Module <|-- MegatronModule
-    MegatronModule <|-- GraphableMegatronModule
-    MegatronModule <|-- Float16Module
-    MegatronModule <|-- LanguageModule
-    LanguageModule <|-- GPTModel
-    LanguageModule <|-- BERTModel
 
-    class BERTModel {
-        - embedding: LanguageModelEmbedding
-        - encoder: TransformerBlock
-        - pooler: Pooler
-        --
-        + __init__(config, transformer_layer_spec, vocab_size, max_sequence_length)
-        + forward(input_ids, attention_mask, tokentype_ids)
-    }
 
 }
 
@@ -230,22 +353,30 @@ package "并行状态管理" as parallel {
         + _CONTEXT_PARALLEL_GROUP: ProcessGroup
         --
         + initialize_model_parallel(tensor_mp_size, pipeline_mp_size, ...)
+        + destroy_model_parallel() 销毁并行组
+        + create_group(ranks, timeout, backend, ...) 创建进程组
         + get_tensor_model_parallel_group()
         + get_pipeline_model_parallel_rank()
         + get_data_parallel_world_size()
         + get_expert_model_parallel_rank()
     }
+
+    class initialize_distributed {
+        分布式训练初始化
+        --
+        + _initialize_distributed() torch.distributed初始化
+    }
 }
 
 ' ================= 分布式训练 =================
-package "分布式训练" as distributed {
+package "张量并行" as distributed {
 
     ' 第一行：主要的分布式并行组件
     class DistributedDataParallel {
         分布式数据并行包装器
-        - module: Module
-        - config: DistributedDataParallelConfig
-        - grad_buffers: Dict
+        + module: Module
+        + config: DistributedDataParallelConfig
+        + grad_buffers: Dict
         --
         + __init__(config, module, data_parallel_group, ...)
         + forward(*inputs, **kwargs)
@@ -273,31 +404,38 @@ package "分布式训练" as distributed {
         + get_forward_backward_func()
     }
 
-    ' 第二行：具体的并行层实现
     class VocabParallelEmbedding {
-        词汇表并行嵌入层，支持大规模词汇表分布式存储
-        切分前
-        - num_embeddings: int (词汇表大小)
-        - embedding_dim: int (嵌入维度)
-        切分后
-        - vocab_start_index: int (该tp_rank的词汇表起始索引)
-        - vocab_end_index: int (该tp_rank的词汇表结束索引)
-        - num_embeddings_per_partition: int (该tp_rank的词汇表分片大小)
-        - weight: torch.nn.Parameter (分片的可学习参数)
-        - tp_group: ProcessGroup (TP组)
+        词嵌入层（支持TP）
+        + num_embeddings: int (词汇表大小)
+        + embedding_dim: int (嵌入维度)
+        + vocab_start_index: int (该TP rank的词汇表起始索引)
+        + vocab_end_index: int (该TP rank的词汇表结束索引)
+        + num_embeddings_per_partition: int (该TP rank的词汇表分片大小)
+        + weight: torch.nn.Parameter (分片的可学习参数)
+        + tp_group: ProcessGroup (TP组)
         --
         + __init__(num_embeddings, embedding_dim, init_method, tp_group)
-        + forward(input_ids) 并行嵌入查找和聚合
+        + forward(input_ids) 计算嵌入（各TP推理=>allreduce）
     }
 
     class ColumnParallelLinear {
         张量并行列线性层，权重在tensor并行组内分片
-        - weight: Tensor (分片存储)
-        - bias: Tensor (可选)
+        + weight: Tensor (分片存储)
+        + bias: Tensor (可选)
         --
         + __init__(input_size, output_size, config, init_method, gather_output)
         + forward(input) 张量并行矩阵乘法
         + reduce(tensor) 跨并行组reduce结果
+    }
+
+    class RowParallelLinear {
+        行并行线性层（张量并行）
+        权重矩阵按行分割在TP组间
+        + weight: torch.nn.Parameter (分片的可学习参数)
+        + bias: Tensor (可选bias参数)
+        --
+        + __init__(input_size, output_size, config, init_method, input_is_parallel)
+        + forward(input) reduce-scatter + 张量并行矩阵乘法
     }
 
     class torch.nn.Embedding {
@@ -308,31 +446,31 @@ package "分布式训练" as distributed {
 
     ' 第三行：模型组件（与GPTModel相关的）
     class LanguageModelEmbedding extends MegatronModule {
-        语言模型嵌入层
+        嵌入层（token_ids=>embedding）
         支持张量并行词嵌入、传统位置嵌入等（注意：RoPE在RotaryEmbedding实现而非这里）
-        - word_embeddings: VocabParallelEmbedding (张量并行词嵌入)
-        - position_embeddings: torch.nn.Embedding (位置嵌入，仅限传统PE，RoPE不通过这个实现！！！)
-        - tokentype_embeddings: torch.nn.Embedding (可选，区分语义片段的token嵌入)
-        - embedding_dropout: torch.nn.Dropout（随机丢弃一部分embedding提高语义泛化能力）
+        + word_embeddings: VocabParallelEmbedding 词嵌入（支持TP）
+        + position_embeddings: torch.nn.Embedding 位置嵌入（仅限传统PE，RoPE不通过这个实现！！！）
+        + tokentype_embeddings: torch.nn.Embedding 区分语义片段的token嵌入（可选）
+        + embedding_dropout: torch.nn.Dropout 对embedding做dropout（随机丢弃一部分提高语义泛化能力）
         --
         + __init__(config, vocab_size, max_sequence_length, position_embedding_type)
-        + forward(input_ids, position_ids) 生成token和位置嵌入
+        + forward(input_ids, position_ids) 生成embedding（词嵌入=>位置嵌入=>token嵌入=>dropout）
     }
 
     class RotaryEmbedding {
         RoPE位置编码实现，支持动态长度插值和多种变体
-        - inv_freq: Tensor 逆频率张量
-        - scaling_factor: float 缩放因子
+        + inv_freq: Tensor 逆频率张量
+        + scaling_factor: float 缩放因子
         --
         + __init__(kv_channels, rotary_percent, rotary_base, rope_scaling)
-        + forward(tensor, seq_len) 应用旋转位置编码
+        + forward(tensor, seq_len) 计算RoPE，实际使用是后续在Attention里调用apply_rotary_pos_emb
     }
 
     ' 第四行：特殊功能模块
     class MultiTokenPredictionBlock {
         多token预测模块，用于预测多个后续token
-        - mtp_decoder: TransformerBlock
-        - mtp_lm_head: Linear
+        + mtp_decoder: TransformerBlock
+        + mtp_lm_head: Linear
         --
         + __init__(config, spec, vp_stage)
         + forward(hidden_states, labels) 多token预测前向传播
@@ -342,18 +480,18 @@ package "分布式训练" as distributed {
 ' ================= 数据处理 =================
 package "数据处理" as data {
     class MegatronDataset {
-        - dataset: Dataset
-        - config: MegatronDatasetConfig
+        + dataset: Dataset
+        + config: MegatronDatasetConfig
         --
         + __len__()
         + __getitem__(idx)
         + collate_fn(batch)
     }
 
-    class GPTDataset {
-        - tokens: np.ndarray
-        - lengths: np.ndarray
-        - config: GPTDatasetConfig
+    class GPTDataset extends MegatronDataset {
+        + tokens: np.ndarray
+        + lengths: np.ndarray
+        + config: GPTDatasetConfig
         --
         + __init__(tokens, lengths, config)
         + __len__()
@@ -361,23 +499,22 @@ package "数据处理" as data {
     }
 
     class BlendedMegatronDatasetBuilder {
-        - dataset_configs: List[DatasetConfig]
-        - weights: List[float]
+        + dataset_configs: List[DatasetConfig]
+        + weights: List[float]
         --
         + __init__(dataset_configs, weights)
         + build()
         + get_blended_datasets()
     }
 
-    MegatronDataset <|-- GPTDataset
 }
 
 ' ================= 优化器和调度器 =================
 package "优化器和调度器" as optimizer {
     class DistribOptimizer {
-        - optimizer: Optimizer
-        - param_groups: List
-        - grad_buffers: Dict
+        + optimizer: Optimizer
+        + param_groups: List
+        + grad_buffers: Dict
         --
         + __init__(optimizer, config, grad_buffers)
         + step()
@@ -386,8 +523,8 @@ package "优化器和调度器" as optimizer {
     }
 
     class GradScaler {
-        - scaler: GradScaler
-        - config: GradScalerConfig
+        + scaler: GradScaler
+        + config: GradScalerConfig
         --
         + __init__(config)
         + scale(loss)
@@ -396,8 +533,8 @@ package "优化器和调度器" as optimizer {
     }
 
     class OptimizerParamScheduler {
-        - optimizer: Optimizer
-        - scheduler: Scheduler
+        + optimizer: Optimizer
+        + scheduler: Scheduler
         --
         + __init__(optimizer, scheduler_config)
         + step(epoch, micro_step)
@@ -409,10 +546,10 @@ package "优化器和调度器" as optimizer {
 package "训练基础设施" as training {
     class MegatronTrainer {
         Megatron训练器
-        - model: Module
-        - optimizer: Optimizer
-        - scheduler: Scheduler
-        - config: TrainingConfig
+        + model: Module
+        + optimizer: Optimizer
+        + scheduler: Scheduler
+        + config: TrainingConfig
         --
         + __init__(model, optimizer, scheduler)
         + train_epoch(data_iterator)
@@ -428,7 +565,7 @@ package "训练基础设施" as training {
     }
 
     class Timers {
-        - timers: Dict[str, Timer]
+        + timers: Dict[str, Timer]
         --
         + __init__()
         + start(name)
@@ -441,9 +578,9 @@ package "训练基础设施" as training {
 ' ================= 推理系统 =================
 package "推理系统" as inference {
     class InferenceEngine {
-        - model: Module
-        - tokenizer: Tokenizer
-        - config: InferenceConfig
+        + model: Module
+        + tokenizer: Tokenizer
+        + config: InferenceConfig
         --
         + __init__(model, tokenizer)
         + generate(tokens, max_length, temperature)
@@ -452,8 +589,8 @@ package "推理系统" as inference {
     }
 
     class TextGenerationServer {
-        - engine: InferenceEngine
-        - config: ServerConfig
+        + engine: InferenceEngine
+        + config: ServerConfig
         --
         + __init__(engine, config)
         + start()
@@ -463,48 +600,61 @@ package "推理系统" as inference {
 }
 
 ' ================= 关系连接 =================
-TransformerBlock ..> TransformerConfig : uses
+' 组合关系（生命周期相关）
+TransformerBlock *-- TransformerLayer
+TransformerBlock *-- TransformerBlockSubmodules : 包含子模块规格
+TransformerBlock *-- TransformerConfig : 包含配置
+TransformerLayer *-- SelfAttention
+TransformerLayer *-- MLP
+GPTModel *-- LanguageModelEmbedding : 包含embedding
+GPTModel *-- RotaryEmbedding : 包含RoPE
+GPTModel *-- MultiTokenPredictionBlock : 包含MTP（可选）
+GPTModel *-- ColumnParallelLinear : 包含output层
+GPTModel *-- TransformerBlock : 包含decoder
+VocabParallelEmbedding *-- torch.nn.Parameter : 包含分片权重参数
+TransformerBlockSubmodules *-- ModuleSpec : 包含层规格列表
+ModuleSpec *-- TransformerLayerSubmodules : submodules可以是TransformerLayerSubmodules
+TransformerLayerSubmodules *-- ModuleSpec : 各字段可以是ModuleSpec
+ModuleSpec *-- SelfAttentionSubmodules : submodules可以是SelfAttentionSubmodules
+ModuleSpec *-- MLPSubmodules : submodules可以是MLPSubmodules
+ModuleSpec *-- CrossAttentionSubmodules : submodules可以是CrossAttentionSubmodules
+ModuleSpec *-- MoESubmodules : submodules可以是MoESubmodules
+ModuleSpec *-- MLASelfAttentionSubmodules : submodules可以是MLASelfAttentionSubmodules
+
+' 调用/使用关系
+TransformerBlock ..> _get_block_submodules : 调用（构造子模块规格）
+initialize_distributed ..> ParallelState : 调用（初始化并行状态）
+ParallelState ..> create_group : 调用（创建进程组）
+ParallelState ..> destroy_model_parallel : 调用（销毁并行组）
+_get_block_submodules ..> TransformerBlockSubmodules : 返回（创建实例）
+_get_block_submodules ..> TransformerConfig : uses
+TransformerBlock ..> build_module : 调用（通过_build_layers方法）
 TransformerLayer ..> TransformerLayerSubmodules : uses
+' 备注：ModuleSpec与各种Submodules规格类形成递归嵌套关系
+' ModuleSpec.submodules可持有：
+'   - TransformerLayerSubmodules（层级规格）
+'   - SelfAttentionSubmodules（自注意力规格）
+'   - MLPSubmodules（MLP规格）
+'   - CrossAttentionSubmodules（交叉注意力规格）
+'   - MoESubmodules（MoE规格）
+'   - MLASelfAttentionSubmodules（MLA规格）
+' 各种Submodules规格类的字段可持有ModuleSpec，实现深度嵌套规格
 TransformerLayer ..> TransformerConfig : uses
 SelfAttention ..> TransformerConfig : uses
 MLP ..> TransformerConfig : uses
 
-GPTModel ..> LanguageModelEmbedding : contains
-GPTModel ..> RotaryEmbedding : contains
-GPTModel ..> MultiTokenPredictionBlock : contains
-GPTModel ..> ColumnParallelLinear : contains
-GPTModel ..> TransformerBlock : contains
-
-LanguageModelEmbedding ..> VocabParallelEmbedding : uses
-LanguageModelEmbedding ..> torch.nn.Embedding : uses
-
-VocabParallelEmbedding ..> torch.nn.Parameter : uses
-BERTModel ..> TransformerBlock : contains
-
 TransformerBlock ..> ParallelState : uses
 TransformerLayer ..> ParallelState : uses
 SelfAttention ..> ParallelState : uses
-
 DistributedDataParallel ..> ParallelState : uses
 TensorParallel ..> ParallelState : uses
 PipelineParallel ..> ParallelState : uses
-
 GPTModel ..> TensorParallel : uses
-BERTModel ..> TensorParallel : uses
 
 ' ================= 并行实现架构 =================
 package "并行实现架构" as parallel_impl {
 
-    ' ================= 核心配置系统 =================
-    class ModuleSpec {
-        模块规格定义类
-        用于描述模块的类型、参数和子模块
-        --
-        + module: Union[Tuple, type] 模块类或路径
-        + params: dict 初始化参数
-        + submodules: type 子模块配置
-    }
-
+    ' ================= 核心规格系统 =================
     class BackendSpecProvider {
         后端规格提供器接口
         定义不同后端使用的具体模块类
@@ -515,20 +665,18 @@ package "并行实现架构" as parallel_impl {
         + core_attention() -> type
     }
 
-    class LocalSpecProvider {
+    class LocalSpecProvider extends BackendSpecProvider {
         本地后端规格提供器
-        使用Megatron-Core原生模块
+        使用Megatron-Core原生模块，提供标准Megatron组件
         --
         + column_parallel_linear() -> ColumnParallelLinear
         + row_parallel_linear() -> RowParallelLinear
         + vocab_parallel_embedding() -> VocabParallelEmbedding
-    }
-
-    class build_module {
-        统一模块实例化函数
-        根据ModuleSpec动态创建模块实例
-        --
-        + build_module(spec_or_module, *args, **kwargs) -> Module
+        + layer_norm(rms_norm, for_qk) -> LayerNorm类型
+        + core_attention() -> SelfAttention核心实现
+        + activation_func() -> 激活函数
+        + fuse_layernorm_and_linear() -> bool (是否融合LayerNorm和Linear)
+        + column_parallel_layer_norm_linear() -> 融合模块或None
     }
 
     ' ================= 并行状态管理 =================
@@ -550,73 +698,19 @@ package "并行实现架构" as parallel_impl {
         + setup_process_groups_for_optimizer() 为优化器设置进程组
     }
 
-    ' ================= Layer Specs定义 =================
-    class get_gpt_layer_local_spec {
-        GPT层规格定义函数
-        根据配置生成TransformerLayer的ModuleSpec
-        --
-        + get_gpt_layer_local_spec(...) -> ModuleSpec
-        + 返回包含attention、mlp等子模块specs的ModuleSpec
-    }
-
-    class TransformerLayerSubmodules {
-        Transformer层子模块配置类（建筑蓝图）
-        - input_layernorm: ModuleSpec (输入层归一化)
-        - self_attention: ModuleSpec (自注意力机制)
-        - self_attn_bda: ModuleSpec (自注意力后的bias-dropout-add)
-        - pre_mlp_layernorm: ModuleSpec (MLP前的层归一化)
-        - mlp: ModuleSpec (多层感知机)
-        - mlp_bda: ModuleSpec (MLP后的bias-dropout-add)
-        --
-        ' 默认使用IdentityOp作为占位符
-    }
-
     ' ================= 并行层实现 =================
     class ColumnParallelLinear {
         列并行线性层（张量并行）
         权重矩阵按列分割在TP组间
-        - weight: torch.nn.Parameter (分片的可学习参数)
-        - bias: Tensor (可选bias参数)
+        + weight: torch.nn.Parameter (分片的可学习参数)
+        + bias: Tensor (可选bias参数)
         --
         + __init__(input_size, output_size, config, init_method, gather_output)
         + forward(input) 张量并行矩阵乘法 + allreduce
         + reduce(tensor) 跨并行组reduce结果
     }
 
-    class RowParallelLinear {
-        行并行线性层（张量并行）
-        权重矩阵按行分割在TP组间
-        - weight: torch.nn.Parameter (分片的可学习参数)
-        - bias: Tensor (可选bias参数)
-        --
-        + __init__(input_size, output_size, config, init_method, input_is_parallel)
-        + forward(input) reduce-scatter + 张量并行矩阵乘法
-    }
-
-    class VocabParallelEmbedding {
-        词汇表并行嵌入层
-        词汇表按TP组分割，支持大规模词汇表
-        - num_embeddings: int (词汇表大小)
-        - embedding_dim: int (嵌入维度)
-        - vocab_start_index: int (该TP rank的词汇表起始索引)
-        - vocab_end_index: int (该TP rank的词汇表结束索引)
-        - weight: torch.nn.Parameter (分片的可学习参数)
-        - tp_group: ProcessGroup (TP组)
-        --
-        + __init__(num_embeddings, embedding_dim, init_method, tp_group)
-        + forward(input_ids) 并行嵌入查找和聚合
-    }
-
     ' 张量并行映射操作
-    class TensorParallelMappings {
-        张量并行数据映射操作
-        --
-        + scatter_to_tensor_model_parallel_region() 分散到TP区域
-        + gather_from_tensor_model_parallel_region() 从TP区域聚合
-        + reduce_from_tensor_model_parallel_region() 从TP区域reduce
-        + reduce_scatter_to_sequence_parallel_region() reduce-scatter序列并行
-        + gather_from_sequence_parallel_region() 从序列并行区域聚合
-    }
 
     ' 管道并行实现
     class PipelineParallelImpl {
@@ -687,31 +781,51 @@ package "并行实现架构" as parallel_impl {
     LocalSpecProvider --> VocabParallelEmbedding : 返回类
 
     get_gpt_layer_local_spec --> ModuleSpec : 创建
-    ModuleSpec --> TransformerLayerSubmodules : 包含
 
-    TransformerLayer --> build_module : 调用
-    build_module --> ModuleSpec : 解析
-    ModuleSpec --> ColumnParallelLinear : 实例化为
-    ModuleSpec --> RowParallelLinear : 实例化为
-    ModuleSpec --> VocabParallelEmbedding : 实例化为
+    TransformerLayer ..> build_module : 调用
+    build_module ..> ModuleSpec : 解析
+    ModuleSpec ..> ColumnParallelLinear : 实例化为
+    ModuleSpec ..> RowParallelLinear : 实例化为
+    ModuleSpec ..> VocabParallelEmbedding : 实例化为
 
     ' ================= 并行基础设施 =================
-    ParallelState --> ProcessGroupCollection : 配置
-    ProcessGroupCollection --> ColumnParallelLinear : 提供TP进程组
-    ProcessGroupCollection --> RowParallelLinear : 提供TP进程组
-    ProcessGroupCollection --> VocabParallelEmbedding : 提供TP进程组
+    ParallelState ..> ProcessGroupCollection : 配置
+    ProcessGroupCollection ..> ColumnParallelLinear : 提供TP进程组
+    ProcessGroupCollection ..> RowParallelLinear : 提供TP进程组
+    ProcessGroupCollection ..> VocabParallelEmbedding : 提供TP进程组
 
-    ColumnParallelLinear --> TensorParallelMappings : 使用
-    RowParallelLinear --> TensorParallelMappings : 使用
-    VocabParallelEmbedding --> TensorParallelMappings : 使用
+    ' 并行层使用集合通信函数
+    ColumnParallelLinear ..> mappings : 使用集合通信
+    RowParallelLinear ..> mappings : 使用集合通信
+    VocabParallelEmbedding ..> mappings : 使用集合通信
 
     ' ================= 模型集成 =================
-    GPTModel --> get_gpt_layer_local_spec : 调用
-    get_gpt_layer_local_spec --> TransformerBlock : 创建
-    TransformerBlock --> TransformerLayer : 包含
-    TransformerLayer --> ColumnParallelLinear : 包含
-    TransformerLayer --> RowParallelLinear : 包含
-    LanguageModelEmbedding --> VocabParallelEmbedding : 包含
+    GPTModel ..> get_gpt_layer_local_spec : 调用
+    get_gpt_layer_local_spec ..> TransformerBlock : 创建
+}
+
+' ================= 集合通信工具函数 =================
+package "集合通信工具函数" as collectives {
+
+    class mappings {
+        ' == 张量并行通信函数 ==
+        + copy_to_tensor_model_parallel_region() 复制到TP区域（前向copy，后向allreduce）
+        + reduce_from_tensor_model_parallel_region() 从TP区域allreduce（前向allreduce，后向copy）
+        + scatter_to_tensor_model_parallel_region() 分散到TP区域（前向RS，后向AG）
+        + gather_from_tensor_model_parallel_region() 从TP区域聚合（前向AG，后向split）
+        + all_gather_last_dim_from_tensor_parallel_region() AG最后维度
+        + reduce_scatter_last_dim_to_tensor_parallel_region() RS最后维度
+
+        ' == 序列并行通信函数 ==
+        + scatter_to_sequence_parallel_region() 分散到SP区域（前向split，后向AG）
+        + gather_from_sequence_parallel_region() 从SP区域聚合（前向AG，后向RS）
+        + reduce_scatter_to_sequence_parallel_region() RS到SP区域（前向RS，后向AG）
+
+        ' == All-to-All通信函数 ==
+        + all_to_all() 通用all-to-all通信
+        + all_to_all_sp2hp() SP到HP的all-to-all转换
+        + all_to_all_hp2sp() HP到SP的all-to-all转换
+    }
 }
 
 MegatronTrainer ..> GPTModel : trains
@@ -749,7 +863,7 @@ package "训练入口" as entry {
 
     class gpt_builder {
         GPT模型构建器
-        根据配置创建GPT模型的layer specs
+        根据规格创建GPT模型的layer specs
         --
         + gpt_builder() 创建transformer_layer_spec
         + _get_transformer_layer_spec() 获取layer规格
@@ -757,12 +871,12 @@ package "训练入口" as entry {
     }
 
     ' 训练入口调用关系
-    pretrain_gpt --> megatron.training.pretrain : 调用
-    pretrain_gpt --> gpt_builder : 使用
-    megatron.training.pretrain --> GPTModel : 训练
-    megatron.training.pretrain --> MegatronTrainer : 使用
-    megatron.training.pretrain --> BlendedMegatronDatasetBuilder : 使用数据集
-    gpt_builder --> get_gpt_layer_local_spec : 调用
+    pretrain_gpt ..> megatron.training.pretrain : 调用
+    pretrain_gpt ..> gpt_builder : 使用
+    megatron.training.pretrain ..> GPTModel : 训练
+    megatron.training.pretrain ..> MegatronTrainer : 使用
+    megatron.training.pretrain ..> BlendedMegatronDatasetBuilder : 使用数据集
+    gpt_builder ..> get_gpt_layer_local_spec : 调用
 }
 
 @enduml

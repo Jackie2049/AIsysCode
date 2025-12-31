@@ -1,0 +1,414 @@
+@startuml Megatron 数据并行架构图
+
+title Megatron 数据并行架构（在训练流程中的位置）
+
+package "训练流程主线" as training_flow {
+    class run_simple_mcore_train_loop {
+        --
+        + 【1】initialize_distributed()
+        + 【2】model_provider() -> GPTModel
+        + 【3】DistributedDataParallel()
+        + 【4】get_train_data_iterator()
+        + 【5】training_loop()
+        + 【6】save_checkpoint()
+    }
+
+    class training_loop {
+        + clear_gradients()
+        + forward_backward_step()
+        + finalize_gradients()
+        + optimizer_step()
+        + scheduler_step()
+    }
+
+    run_simple_mcore_train_loop ..> training_loop : 包含
+}
+
+package "数据并行核心组件" as dp_core {
+    class DistributedDataParallel {
+        + config: TransformerConfig
+        + ddp_config: DistributedDataParallelConfig
+        + module: torch.nn.Module
+        + buffers: List[_ParamAndGradBuffer] 缓冲区
+        + bucket_groups: List[_ParamAndGradBucketGroup] 桶组合
+        --
+        + __init__()
+        + forward()
+        + start_grad_sync()
+        + finish_grad_sync()
+        + zero_grad_buffer()
+        + broadcast_params()
+    }
+
+    class DistributedDataParallelConfig {
+        + grad_reduce_in_fp32: bool
+        + overlap_grad_reduce: bool
+        + overlap_param_gather: bool
+        + use_distributed_optimizer: bool
+        + bucket_size: Optional[int]
+        + average_in_collective: bool
+        + num_distributed_optimizer_instances: int
+        --
+        + __post_init__()
+    }
+
+    class _ParamAndGradBuffer {
+        参数梯度缓冲区（一块张量，占用连续显存）
+        + param_dtype: torch.dtype
+        + grad_dtype: torch.dtype
+        + param_data: torch.Tensor
+        + grad_data: torch.Tensor
+        + buckets: List[_ParamAndGradBucket]
+        --
+        + __init__() （创建连续缓冲区 & 进行分桶）
+        + scale_gradients()
+        + reset()
+    }
+
+    class _ParamAndGradBucket {
+        参数梯度桶
+        + params_list: List[torch.nn.Parameter]
+        + param_data: torch.Tensor
+        + grad_data: torch.Tensor
+        + offset: int
+        + numel_unpadded: int
+        + gradient_scaling_factor: float
+        + param_to_index: Dict
+        --
+        // 桶内参数管理
+    }
+
+    class _ParamAndGradBucketGroup {
+        + buckets: List[_ParamAndGradBucket]
+        + ddp_config: DistributedDataParallelConfig
+        + collective_group: ProcessGroup
+        + params: Set[torch.nn.Parameter]
+        + params_with_grad: Set[torch.nn.Parameter]
+        --
+        + reset()
+        + register_grad_ready()
+        + start_param_sync()
+        + finish_param_sync()
+        + start_grad_sync()
+        + finish_grad_sync()
+    }
+
+    DistributedDataParallel *-- _ParamAndGradBuffer : 管理缓冲区
+    DistributedDataParallel *-- _ParamAndGradBucketGroup : 管理桶组合
+    _ParamAndGradBuffer *-- _ParamAndGradBucket : 包含桶分区
+    _ParamAndGradBucketGroup *-- _ParamAndGradBucket : 聚合桶
+}
+
+package "进程组管理" as process_groups {
+    class ProcessGroupCollection {
+        + dp: ProcessGroup
+        + dp_cp: ProcessGroup
+        + intra_dp_cp: ProcessGroup
+        + expt_dp: ProcessGroup
+        + intra_expt_dp: ProcessGroup
+        + tp: ProcessGroup
+        + pp: ProcessGroup
+        + ep: ProcessGroup
+        --
+        + setup_process_groups_for_ddp()
+    }
+}
+
+package "通信优化" as comm_optimization {
+    class "通信流" as CommStreams {
+        + gradient_reduce_stream
+        + param_gather_stream
+        + communication_stream
+    }
+
+    class "NCCL 用户缓冲区" as NCCLUB {
+        + 注册用户缓冲区
+        + SM高效算法
+        + SHARP协同
+    }
+
+    class "分桶策略" as Bucketing {
+        + 动态桶大小
+        + 桶聚合
+        + 通信重叠
+    }
+}
+
+package "PyTorch FSDP 集成" as fsdp_integration {
+    class TorchFullyShardedDataParallel {
+        + config: TransformerConfig
+        + ddp_config: DistributedDataParallelConfig
+        + module: torch.nn.Module
+        + device_mesh: DeviceMesh
+        + process_group: ProcessGroup
+        --
+        + __init__()
+        + fully_shard()
+        + load_state_dict()
+        + save_custom_attrs()
+        + restore_custom_attrs()
+    }
+
+    class "PyTorch FSDP2 API" as PyTorchFSDP {
+        + DeviceMesh.from_group()
+        + fully_shard()
+        --
+        + reshard_after_forward: bool
+        + mesh: DeviceMesh
+    }
+
+    class "FSDP 子模块自动识别" as FSDPModules {
+        + TransformerLayer (所有Transformer层)
+        + LanguageModelEmbedding (初始embedding层)
+        + RotaryEmbedding (初始RoPE层)
+        + ColumnParallelLinear (最终输出层)
+        + 自定义_fsdp_modules属性
+    }
+
+    class "Megatron FSDP 特性" as MegatronFSDPSpecific {
+        + FP8参数处理 (禁用transpose cache)
+        + Transformer实现兼容性
+        + 激活重计算预取调度
+        + 即时参数聚集 (JIT)
+    }
+
+    TorchFullyShardedDataParallel --> PyTorchFSDP : 使用封装
+    TorchFullyShardedDataParallel --> FSDPModules : 自动识别分片
+    TorchFullyShardedDataParallel --> MegatronFSDPSpecific : Megatron特定逻辑
+}
+
+package "梯度最终化" as grad_finalize {
+    class finalize_model_grads {
+        + models: List[torch.nn.Module]
+        + num_tokens: int
+        + pg_collection: ProcessGroupCollection
+        --
+        + finalize_model_grads(models, num_tokens, pg_collection)
+        + _allreduce_word_embedding_grads()
+        + _allreduce_position_embedding_grads()
+        + _allreduce_conditional_embedding_grads()
+        + _reduce_scatter_grads()
+        + _allreduce_grads()
+    }
+}
+
+package "优化器" as optimizer {
+    class torch.optim.Adam {
+        + params: Iterable[Parameter]
+        + lr: float
+        + weight_decay: float
+        + eps: float
+        --
+        + step()
+        + zero_grad()
+        + state_dict()
+        + load_state_dict()
+    }
+
+    class MegatronOptimizer {
+        + config: OptimizerConfig
+        --
+        + step()
+        + zero_grad()
+        + state_dict()
+        + load_state_dict()
+    }
+
+    class MixedPrecisionOptimizer {
+        + optimizer: torch.optim.Optimizer
+        + config: OptimizerConfig
+        + grad_scaler: MegatronGradScaler
+        --
+        + step()
+        + zero_grad()
+        + scale_gradients()
+        + unscale_gradients()
+        + update_params()
+    }
+
+    class DistributedOptimizer {
+        + optimizer: torch.optim.Adam
+        + param_groups: List[Dict]
+        + param_range_to_bucket: Dict
+        --
+        + step()
+        + zero_grad()
+        + allreduce_gradients()
+        + update_params()
+        + load_param_group()
+    }
+
+    class Float16OptimizerWithFloat16Params {
+        + optimizer: torch.optim.Optimizer
+        + param_groups: List[Dict]
+        --
+        + step()
+        + zero_grad()
+        + update_params_fp16()
+    }
+
+    ' 继承关系
+    MegatronOptimizer <|-- MixedPrecisionOptimizer : 继承
+    MixedPrecisionOptimizer <|-- DistributedOptimizer : 继承
+    MixedPrecisionOptimizer <|-- Float16OptimizerWithFloat16Params : 继承
+}
+
+package "模型提供和包装" as model_provider {
+    class model_provider {
+        --
+        + get_model() -> GPTModel
+        + wrap_model_with_ddp(model) -> DistributedDataParallel
+        + wrap_model_with_fsdp(model) -> TorchFullyShardedDataParallel
+    }
+
+    class GPTModel {
+        + embedding: LanguageModelEmbedding
+        + decoder: TransformerBlock
+        + output_layer: ColumnParallelLinear
+        --
+        + forward(input_ids, position_ids, attention_mask, labels)
+        + sharded_state_dict()
+    }
+}
+
+package "基础抽象" as base {
+    class MegatronModule {
+        + config: TransformerConfig (Transformer配置对象)
+        --
+        + sharded_state_dict() (分片状态字典，用于分布式训练)
+        + state_dict() (标准PyTorch状态字典)
+        + load_state_dict() (加载模型状态字典)
+    }
+
+    abstract class _BaseDataParallel {
+        + config: TransformerConfig (Transformer配置对象)
+        + module: torch.nn.Module (被包装的底层模型)
+        --
+        + forward() (module.forward)
+        + no_sync() (通过上下文管理器临时关闭梯度同步)
+        + start_grad_sync() (启动异步梯度)
+        + finish_grad_sync() (结束异步梯度)
+        + scale_gradients() (梯度缩放)
+        + zero_grad_buffer() (清空缓冲区，为下次迭代做准备)
+        + broadcast_params() (参数广播)
+    }
+
+    MegatronModule <|-- _BaseDataParallel : 继承
+}
+
+' ================= 训练流程关系 =================
+' 训练主循环调用关系
+run_simple_mcore_train_loop ..> model_provider : 【2】创建模型
+run_simple_mcore_train_loop ..> DistributedDataParallel : 【3】DDP对模型进行包装
+run_simple_mcore_train_loop ..> training_loop : 【5】训练循环
+
+' 训练循环内部调用
+training_loop ..> MixedPrecisionOptimizer : 【0】清空梯度
+training_loop ..> DistributedDataParallel : 前向+后向传播
+training_loop ..> finalize_model_grads : 【6】梯度最终化同步
+training_loop ..> MixedPrecisionOptimizer : 【7】优化器更新参数
+
+' ================= 模型包装关系 =================
+' 完整继承链: MegatronModule -> _BaseDataParallel -> 具体实现
+_BaseDataParallel <|-- DistributedDataParallel : Megatron自定义DDP实现
+_BaseDataParallel <|-- TorchFullyShardedDataParallel : PyTorch FSDP2封装
+
+' 模型提供关系
+model_provider ..> GPTModel : 创建
+model_provider ..> DistributedDataParallel : 包装模型
+model_provider ..> TorchFullyShardedDataParallel : 可选FSDP包装
+
+' ================= 数据并行内部关系 =================
+' 依赖关系
+DistributedDataParallel --> DistributedDataParallelConfig : 配置
+DistributedDataParallel --> ProcessGroupCollection : 进程组
+DistributedDataParallel --> GPTModel : 包装的模型
+
+' 通信优化
+DistributedDataParallel --> CommStreams : 异步通信
+DistributedDataParallel --> NCCLUB : 高效通信
+DistributedDataParallel --> Bucketing : 分桶策略
+
+' ================= 梯度流程关系 =================
+' 梯度同步调用链
+finalize_model_grads ..> DistributedDataParallel : 触发梯度同步
+finalize_model_grads ..> ProcessGroupCollection : 使用进程组
+
+' 优化器关系
+MixedPrecisionOptimizer ..> DistributedDataParallel : 更新参数
+DistributedOptimizer ..> DistributedDataParallel : 分布式更新
+
+' ================= 数据流标注 =================
+note right of DistributedDataParallel : <b>数据并行数据流:</b>\n1. 初始化缓冲区和桶\n2. 前向传播 (参数同步)\n3. 反向传播 (梯度累积)\n4. 梯度同步 (异步通信)\n5. 优化器更新\n6. 缓冲区重置
+
+note right of training_loop : <b>训练循环流程:</b>\n【0】清空梯度\n【1】前向+后向\n【2】梯度同步\n【3】优化器步进\n【4】学习率调度
+
+' ================= 关键特性标注 =================
+note as N1
+    <b>Megatron DDP 核心优化特性:</b>
+    • 通信计算重叠 (overlap_grad_reduce)
+    • 分桶异步通信 (bucketing)
+    • 分布式优化器 (use_distributed_optimizer)
+    • FP8 支持 (fp8_param_gather)
+    • NCCL 用户缓冲区 (nccl_ub)
+    • 连续缓冲区复用
+    • 自定义通信优化
+end note
+
+note as N2
+    <b>两种数据并行实现对比:</b>
+    <b>Megatron DDP:</b> 深度优化，复杂实现，高性能
+    <b>PyTorch FSDP:</b> 轻量封装，简单易用，内存高效
+end note
+
+note as N4
+    <b>Megatron优化器层次:</b>
+    MegatronOptimizer → MixedPrecisionOptimizer
+    ├── Float16OptimizerWithFloat16Params (FP16参数)
+    └── DistributedOptimizer (分布式分片优化器)
+    • <b>MixedPrecisionOptimizer:</b> 混合精度训练核心
+    • <b>DistributedOptimizer:</b> 数据并行域分片优化
+end note
+
+note as N3
+    <b>继承层次说明:</b>
+    MegatronModule → _BaseDataParallel → 具体实现
+    • MegatronModule: 提供基础Megatron功能
+    • _BaseDataParallel: 抽象数据并行接口
+    • 具体实现: DDP/FSDP的具体算法
+end note
+
+N1 .. DistributedDataParallel
+N2 .. TorchFullyShardedDataParallel
+N3 .. _BaseDataParallel
+N4 .. MixedPrecisionOptimizer
+
+' ================= 进程组说明 =================
+note right of ProcessGroupCollection
+    <b>进程组层次结构:</b>
+    • dp: 数据并行组
+    • dp_cp: 数据+上下文并行组
+    • expt_dp: 专家数据并行组
+    • tp: 张量模型并行组
+    • pp: 流水线并行组
+    • ep: 专家模型并行组
+end note
+
+' ================= FSDP 说明 =================
+note right of TorchFullyShardedDataParallel
+    <b>PyTorch FSDP2 集成 (轻量封装):</b>
+    • <b>核心实现:</b> 主要封装PyTorch FSDP2 API
+    • <b>自动分片:</b> JIT参数聚集，减少内存占用
+    • <b>Megatron适配:</b> FP8参数处理，激活重计算兼容
+    • <b>优势:</b> 简单易用，内存效率高，ZeRO-3支持
+    • <b>对比DDP:</b> 实现复杂度低，主要依赖PyTorch
+end note
+
+note right of PyTorchFSDP
+    <b>PyTorch FSDP2 API:</b>
+    • DeviceMesh: 设备网格管理
+    • fully_shard(): 自动分片函数
+    • reshard_after_forward: 前向后重新分片策略
+end note
+
+@enduml

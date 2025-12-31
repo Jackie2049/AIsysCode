@@ -1,8 +1,11 @@
-
-
+# 目录结构
+```
 Megatron-LM/
     megatron/
         core/
+            tensor_parallel/：张量并行
+                layers.py
+                    class VocabParallelEmbedding(MegatronModule)
             transformer/
                 module.py
                     class MegatronModule(torch.nn.Module)
@@ -10,18 +13,25 @@ Megatron-LM/
                     class Float16Module(MegatronModule)
                 transformer_block.py
                     class TransformerBlock(MegatronModule)
-            models/
-                common/
-                    language_module/
+            models/：模型架构
+                common/：模型共用组件
+                    language_module/：语言模型基类
                         class LanguageModule(MegatronModule)
-                    embeddings/
+                    embeddings/：嵌入
                         language_model_embeddings.py
                             class LanguageModelEmbedding(MegatronModule)
-                gpt/
+                        rotary_positional_embeddings.py
+                            class RotaryPositionalEmbeddings(MegatronModule)
+                        rope_utils.py
+                            def apply_rotary_pos_emb()
+                gpt/：GPT模型（规格+架构）
                     gpt_model.py
                         class GPTModel(LanguageModule)
-
-
+    examples/：例程
+        run_simple_mcore_train_loop.py：简单例程
+        gpt3/：GPT-3
+```
+# 核心模块
 Megatron-LM代码仓核心组件分析总结
 通过详细阅读和分析Megatron-LM代码仓，我已经梳理出了其核心组件和模块架构。以下是详细分析结果：
 1. 配置系统 ✅
@@ -81,21 +91,29 @@ TextGenerationServer: 文本生成服务器，提供REST API接口
 兼容性: 支持TransformerEngine、Apex等多种后端
 这个分析展示了Megatron-LM作为一个工业级大模型训练框架的完整架构设计。
 
-
-Megatron问题
+# Megatron问题
 
 1、代码可读性好，OOP层次职责和功能明确
+2、父类为了抽象使用了子类成员：
+2.1、setup_embeddings_and_output_layer父类方法，里面对子类成员self.embedding进行了赋值；
+2.2、self.share_embeddings_and_output_weights也是直接调用了子类成员
+3、代码冗长缺乏拆分
+3.1、parallel_state.initialize_model_parallel代码很清晰直观，但是代码跨度实在太长了。这个在SGLang、vLLM等框架的代码中也有类似的问题。
 
-2、父类为了抽象使用了子类成员
-setup_embeddings_and_output_layer父类方法，里面对子类成员self.embedding进行了赋值
-![alt text](image.png)
+# 历史记录
 
-MegatronModule、Float16Module、LanguageModule看完了
+[history] MegatronModule、Float16Module、LanguageModule看完了
 下次继续看GPTModel
 下次继续看GPTModel的各个组件，聚焦
 - decoder
 - DP、TP、PP
 - ZeRO
 
-TransformerBlock看完了，下次继续看GPT的各个组件：rotary_pos_emb、output_layer
+[history] TransformerBlock看完了，下次继续看GPT的各个组件：rotary_pos_emb、output_layer
 以及TransformerBlock的各个组件：TransformerLayer
+
+[1224] GPTModel的各个组件看完了，接下来要以GPT为例（pretrain_gpt.py）把整个预训练流程看一遍
+
+[1225] 围绕run_simple_pretrain.py看完了整个核心流程，接下来要产出、要看特性：
+1、PP与1F1B
+2、DDP & 分布式优化器

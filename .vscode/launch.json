@@ -2,12 +2,19 @@
   "version": "0.2.0",
   "configurations": [
     {
-      "name": "C/C++ Runner: Debug Session",
+      "name": "GDB调试器（launch）",
       "type": "lldb",
       "request": "launch",
       "args": [],
       "cwd": "/Volumes/Archive/Huawei/proj-mindie/看代码/MindIE-Motor/tests/ms/dt/coordinator/request_test",
       "program": "/Volumes/Archive/Huawei/proj-mindie/看代码/MindIE-Motor/tests/ms/dt/coordinator/request_test/build/Debug/outDebug"
+    },
+    {
+      "name": "Python调试器（launch）",
+      "type": "debugpy",
+      "request": "launch",
+      "program": "${file}",
+      "console": "integratedTerminal"
     }
   ]
 }

@@ -1,0 +1,344 @@
+@startuml Megatron-LM核心架构骨架
+
+title Megatron-LM核心架构骨架（完整训练流程版）
+
+package "基础配置" as config {
+    class TransformerConfig {
+        + num_layers: int
+        + hidden_size: int
+        + num_attention_heads: int
+        + ffn_hidden_size: int
+        + use_cpu_initialization: bool
+        + pipeline_dtype: dtype
+        --
+        + __post_init__()
+    }
+
+    class DistributedDataParallelConfig {
+        + grad_reduce_in_fp32: bool
+        + overlap_grad_reduce: bool
+        + use_distributed_optimizer: bool
+    }
+
+    class GPTDatasetConfig {
+        + random_seed: int
+        + sequence_length: int
+        + tokenizer: Tokenizer
+        --
+        + reset_position_ids: bool
+        + reset_attention_mask: bool
+        + eod_mask_loss: bool
+    }
+}
+
+package "模型架构" as model {
+    class MegatronModule {
+        + config: TransformerConfig
+        --
+        + sharded_state_dict()
+    }
+
+    class LanguageModule extends MegatronModule {
+        + pg_collection: ProcessGroupCollection
+    }
+
+    class GPTModel extends LanguageModule {
+        + embedding: LanguageModelEmbedding
+        + decoder: TransformerBlock
+        + output_layer: ColumnParallelLinear
+        --
+        + forward(input_ids, position_ids, attention_mask, labels)
+        + sharded_state_dict()
+    }
+
+    class TransformerBlock extends MegatronModule {
+        + layers: ModuleList[TransformerLayer]
+        + final_layernorm: Module
+        --
+        + forward(hidden_states, attention_mask, context, rotary_pos_emb)
+    }
+
+    class TransformerLayer extends MegatronModule {
+        + attention: SelfAttention
+        + mlp: MLP
+        + input_layernorm: Module
+        + pre_mlp_layernorm: Module
+        --
+        + forward(hidden_states, attention_mask, rotary_pos_emb)
+    }
+
+    class SelfAttention {
+        + linear_qkv: Module
+        + linear_proj: Module
+        + core_attention: Module
+        --
+        + forward(hidden_states, attention_mask, rotary_pos_emb)
+    }
+
+    class MLP {
+        + linear_fc1: Module
+        + linear_fc2: Module
+        --
+        + forward(hidden_states)
+    }
+}
+
+package "并行层" as parallel_layers {
+    class VocabParallelEmbedding {
+        + num_embeddings: int
+        + embedding_dim: int
+        + vocab_start_index: int
+        + vocab_end_index: int
+        + num_embeddings_per_partition: int
+        + weight: Parameter
+        + tp_group: ProcessGroup
+        --
+        + forward(input_ids)
+    }
+
+    class ColumnParallelLinear {
+        + input_size: int
+        + output_size: int
+        + weight: Parameter
+        + bias: Tensor (optional)
+        --
+        + forward(input)
+    }
+
+    class RowParallelLinear {
+        + input_size: int
+        + output_size: int
+        + weight: Parameter
+        + bias: Tensor (optional)
+        --
+        + forward(input)
+    }
+
+
+    class LanguageModelEmbedding {
+        + word_embeddings: VocabParallelEmbedding
+        + position_embeddings: Embedding
+        --
+        + forward(input_ids, position_ids)
+    }
+}
+
+package "模型规格 & 模型构造" as spec_system {
+    class ModuleSpec {
+        + module: Union[Tuple, type]
+        + params: dict
+        + submodules: type
+    }
+
+    class build_module {
+        --
+        + build_module(spec_or_module, *args, **kwargs) -> Module
+    }
+
+    class get_gpt_layer_local_spec {
+        --
+        + get_gpt_layer_local_spec() -> ModuleSpec
+    }
+}
+
+package "分布式基础设施" as distributed {
+    class ParallelState {
+        --
+        + destroy_model_parallel()
+        + initialize_model_parallel(tp_size, pp_size, ...)
+    }
+}
+
+package "模型包装" as model_wrapper {
+    class DistributedDataParallel {
+        + module: torch.nn.Module
+        + config: DistributedDataParallelConfig
+        --
+        + __init__(config, ddp_config, module)
+        + forward(*inputs, **kwargs)
+        + finish_grad_sync()
+    }
+
+    class finalize_model_grads {
+        + finalize_model_grads(models, num_tokens, pg_collection)
+        --
+        + 跨DP组all-reduce梯度同步
+        + 处理sequence parallelism layernorm梯度
+        + 处理pipeline embedding梯度同步
+        + 按token数缩放梯度
+    }
+}
+
+package "数据处理" as data_processing {
+    class BlendedMegatronDatasetBuilder {
+        + dataset_configs: List
+        + weights: List[float]
+        --
+        + __init__(dataset_configs, weights)
+        + build() -> List[Dataset]
+    }
+
+    class MockGPTDataset {
+        + tokens: np.ndarray
+        + lengths: np.ndarray
+        + config: GPTDatasetConfig
+        --
+        + __len__()
+        + __getitem__(idx)
+    }
+
+    class _NullTokenizer {
+        + vocab_size: int
+        --
+        + encode(text)
+        + decode(tokens)
+    }
+}
+
+package "单步训练" as training {
+class get_forward_backward_func {
+    --
+    + get_forward_backward_func() -> Callable
+}
+
+class torch.optim.Adam {
+    + step()
+    + zero_grad()
+    --
+    + Adam优化器（或兼容的分布式优化器）
+}
+
+class forward_backward_no_pipelining {
+    --
+    + forward_backward_no_pipelining(...) -> Dict[str, Any]
+}
+
+class forward_backward_pipelining_without_interleaving {
+    --
+    + forward_backward_pipelining_without_interleaving(...) -> Dict[str, Any]
+}
+
+class forward_backward_pipelining_with_interleaving {
+    --
+    + forward_backward_pipelining_with_interleaving(...) -> Dict[str, Any]
+}
+
+    class forward_step_func {
+        --
+        + forward_step_func(data_iterator, model) -> (output, loss_func)
+    }
+}
+
+package "检查点" as checkpoint {
+    class dist_checkpointing {
+        --
+        + save(sharded_state_dict, checkpoint_dir)
+        + load(sharded_state_dict, checkpoint_dir)
+    }
+}
+
+package "训练流程" as entry {
+    class run_simple_mcore_train_loop {
+        --
+        + initialize_distributed()
+        + model_provider() -> GPTModel
+        + get_train_data_iterator() -> Iterator
+        + forward_step_func()
+        + save_distributed_checkpoint()
+        + load_distributed_checkpoint()
+    }
+}
+
+' ================= 关系 =================
+' 核心模型组合关系
+GPTModel *-- TransformerBlock : decoder
+GPTModel *-- LanguageModelEmbedding : embedding
+GPTModel *-- ColumnParallelLinear : output_layer
+
+TransformerBlock *-- TransformerLayer : layers
+TransformerLayer *-- SelfAttention : attention
+TransformerLayer *-- MLP : mlp
+
+' 模型模块内部组合关系（并行层）
+SelfAttention *-- ColumnParallelLinear : linear_qkv（列并行）
+SelfAttention *-- RowParallelLinear : linear_proj（行并行）
+
+MLP *-- ColumnParallelLinear : linear_fc1（列并行）
+MLP *-- RowParallelLinear : linear_fc2（行并行）
+
+LanguageModelEmbedding *-- VocabParallelEmbedding : word_embeddings（词汇并行）
+
+' 训练流程关系
+run_simple_mcore_train_loop ..> ParallelState : 【1】初始化分布式并行
+run_simple_mcore_train_loop ..> GPTModel : 【2】创建模型
+run_simple_mcore_train_loop ..> DistributedDataParallel : 【3】模型包装（DDP/FSDP/混合精度...）
+run_simple_mcore_train_loop ..> get_forward_backward_func : 【5】获取训练函数
+run_simple_mcore_train_loop ..> forward_step_func : 【6】前向步骤函数
+
+' 前向后向函数选择逻辑（基于ParallelState配置）
+get_forward_backward_func ..> ParallelState
+get_forward_backward_func ..> forward_backward_no_pipelining
+get_forward_backward_func ..> forward_backward_pipelining_without_interleaving
+get_forward_backward_func ..> forward_backward_pipelining_with_interleaving
+
+' 训练循环开始：清空梯度
+torch.optim.Adam ..> DistributedDataParallel
+
+' 训练执行调用链
+forward_backward_no_pipelining ..> forward_step_func : 调用
+forward_backward_pipelining_without_interleaving ..> forward_step_func : 调用
+forward_backward_pipelining_with_interleaving ..> forward_step_func : 调用
+
+forward_step_func ..> DistributedDataParallel
+DistributedDataParallel ..> GPTModel
+
+
+' 优化器更新参数
+torch.optim.Adam ..> DistributedDataParallel
+DistributedDataParallel ..> GPTModel
+
+run_simple_mcore_train_loop ..> finalize_model_grads : 【7】梯度同步
+run_simple_mcore_train_loop ..> torch.optim.Adam : 【0】清空梯度 + 【8】优化器更新参数
+run_simple_mcore_train_loop ..> dist_checkpointing : 【8】检查点
+
+' DDP包装关系
+DistributedDataParallel *-- torch.nn.Module : 包装的模型
+
+' 梯度同步调用关系
+finalize_model_grads ..> DistributedDataParallel
+finalize_model_grads ..> ParallelState
+
+' 数据处理关系
+run_simple_mcore_train_loop ..> BlendedMegatronDatasetBuilder : 【4】构建数据集
+BlendedMegatronDatasetBuilder ..> MockGPTDataset : 创建数据集
+MockGPTDataset ..> GPTDatasetConfig : 配置
+MockGPTDataset ..> _NullTokenizer : tokenizer
+
+' 规格系统关系
+GPTModel ..> get_gpt_layer_local_spec : 使用规格
+get_gpt_layer_local_spec ..> ModuleSpec : 创建
+TransformerBlock ..> build_module : 调用
+TransformerLayer ..> build_module : 调用
+build_module ..> ModuleSpec
+build_module ..> ColumnParallelLinear
+build_module ..> RowParallelLinear
+build_module ..> VocabParallelEmbedding
+
+' 并行关系
+GPTModel ..> ParallelState : uses
+TransformerBlock ..> ParallelState : uses
+ColumnParallelLinear ..> ParallelState : uses
+RowParallelLinear ..> ParallelState : uses
+VocabParallelEmbedding ..> ParallelState : uses
+DistributedDataParallel ..> ParallelState : uses
+
+' 并行策略说明
+' 列并行：权重按列分片，forward后需要allreduce（QKV投影、FC1、输出层）
+' 行并行：权重按行分片，输入需要reduce-scatter（输出投影、FC2）
+' 词汇并行：词汇表分片，每个rank处理部分词汇
+
+' 配置关系
+GPTModel ..> TransformerConfig : config
+DistributedDataParallel ..> DistributedDataParallelConfig : ddp_config
+
+@enduml

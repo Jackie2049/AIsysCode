@@ -1,0 +1,161 @@
+@startuml megatron_async-checkpointing
+
+title Megatron异步Checkpointing架构
+
+' ========== 核心组件 ==========
+
+class AsyncCallsQueue {
+    +async_calls: deque[_ActiveAsyncRequest]
+    +call_idx: int
+    +persistent: bool
+    +persistent_caller: AsyncCaller
+    --
+    +schedule_async_request(async_request: AsyncRequest): int
+    +maybe_finalize_async_calls(blocking: bool, no_dist: bool): List[int]
+    +get_num_unfinalized_calls(): int
+    -_get_async_caller(): AsyncCaller
+}
+
+abstract class AsyncCaller {
+    {abstract} +schedule_async_call(async_req: AsyncRequest): void
+    {abstract} +is_current_async_call_done(blocking: bool, no_dist: bool): bool
+    +sync_all_async_calls(is_alive: int): bool
+    {abstract} +close(abort: bool): void
+}
+
+class TemporalAsyncCaller {
+    -process: Optional[mp.Process]
+    -start_time: Optional[float]
+    --
+    +schedule_async_call(async_req: AsyncRequest): void
+    +is_current_async_call_done(blocking: bool, no_dist: bool): bool
+    +close(abort: bool): void
+}
+
+class PersistentAsyncCaller {
+    -process: mp.Process
+    -queue: mp.JoinableQueue
+    -preload_q: mp.JoinableQueue
+    -comp_q: mp.Queue
+    -cur_item: int
+    --
+    +schedule_async_call(async_req: AsyncRequest): void
+    +is_current_async_call_done(blocking: bool, no_dist: bool): bool
+    +close(abort: bool): void
+    {static} +async_loop(rank: int, queue: mp.JoinableQueue, ...): void
+}
+
+class AsyncRequest {
+    +async_fn: Optional[Callable]
+    +async_fn_args: Tuple
+    +finalize_fns: List[Callable]
+    +async_fn_kwargs: Dict
+    +preload_fn: Callable
+    +is_frozen: bool
+    +call_idx: int
+    --
+    +add_finalize_fn(fn: Callable): void
+    +execute_sync(): void
+    +freeze(): AsyncRequest
+}
+
+' ========== 文件系统组件 ==========
+
+class FileSystemWriterAsync {
+    -checkpoint_dir: str
+    -write_buckets: List[WriteBucket]
+    -results_queue: mp.Queue
+    --
+    +prepare_write_data(plan: SavePlan, planner: SavePlanner): void
+    +get_save_function_and_args(): Tuple[Callable, Callable, List]
+    {static} +preload_tensors(write_buckets: List[WriteBucket], non_blocking: bool): List[WriteBucket]
+    {static} +write_preloaded_data_multiproc(...): void
+    +retrieve_write_results(): Union[List[WriteResult], WRAPPED_EXCEPTION]
+}
+
+' ========== 策略组件 ==========
+
+abstract class AsyncSaveShardedStrategy {
+    {abstract} +async_save(sharded_state_dict: ShardedStateDict, checkpoint_dir: Path): AsyncRequest
+}
+
+class TorchDistSaveShardedStrategy {
+    -thread_count: int
+    -separation_hint: Optional[str]
+    -cached_central_plan: Optional
+    -cached_local_plan: Optional
+    -cached_global_metadata: Optional
+    --
+    +async_save(sharded_state_dict: ShardedStateDict, checkpoint_dir: Path): AsyncRequest
+    -_get_save_and_finalize_callbacks(writer, save_state_dict_ret): AsyncRequest
+}
+
+' ========== 训练集成组件 ==========
+
+class CheckpointingUtils {
+    {static} +schedule_async_save(async_request: AsyncRequest): void
+    {static} +maybe_finalize_async_save(blocking: bool, terminate: bool): void
+    {static} +is_empty_async_queue(): bool
+}
+
+class TrainingLoop {
+    +save_checkpoint(iteration: int, model, optimizer, ...): void
+}
+
+' ========== 数据结构 ==========
+
+class _ActiveAsyncRequest {
+    +idx: int
+    +async_caller: AsyncCaller
+    +async_request: AsyncRequest
+}
+
+' ========== 关系定义 ==========
+
+AsyncCallsQueue o-- AsyncCaller : creates >
+AsyncCallsQueue --> _ActiveAsyncRequest : manages
+AsyncCaller <|-- TemporalAsyncCaller
+AsyncCaller <|-- PersistentAsyncCaller
+
+AsyncSaveShardedStrategy <|-- TorchDistSaveShardedStrategy
+TorchDistSaveShardedStrategy --> FileSystemWriterAsync : uses
+TorchDistSaveShardedStrategy --> AsyncRequest : creates
+
+TrainingLoop --> TorchDistSaveShardedStrategy : uses
+TrainingLoop --> CheckpointingUtils : calls
+
+CheckpointingUtils --> AsyncCallsQueue : uses
+
+AsyncRequest --> AsyncCaller : scheduled by
+
+' ========== 进程间通信 ==========
+
+note right of PersistentAsyncCaller
+    三个队列实现进程间通信:
+    - queue: 传递AsyncRequest
+    - preload_q: 同步D2H完成
+    - comp_q: 通知checkpoint完成
+end note
+
+note right of FileSystemWriterAsync
+    多进程并行写入机制:
+    - preload_tensors(): GPU→CPU预加载
+    - write_preloaded_data_multiproc(): 多进程写入
+end note
+
+' ========== 配置参数 ==========
+
+note as Config
+    **关键配置参数:**
+    --async-save
+    --use-persistent-ckpt-worker
+    --ckpt-format torch_dist
+end note
+
+@enduml
+
+
+
+
+
+
