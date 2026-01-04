@@ -1,0 +1,129 @@
+@startuml MindIE-LLM Runtime 架构图
+
+title MindIE-LLM Runtime 模块软件架构图
+
+' 测试驱动层
+class ModelFromTransformersTest {
+    +distributed_inference_test()
+    +do_prefill_in_local_rank()
+    +do_decode_in_local_rank()
+    +prepare_prefill()
+    +prepare_decode()
+}
+
+' 核心模型层
+class TransformersForCausalLM {
+    +forward()
+    +tensor_parallel()
+    +load_weights()
+    -model: PreTrainedModel
+    -attention_instances: List[RadixAttention]
+    -logits_processor: LogitsProcessor
+    -lm_head: ParallelLMHead
+}
+
+' 数据结构层
+class ForwardBatch {
+    +forward_mode: ForwardMode
+    +batch_size: int
+    +input_ids: torch.Tensor
+    +positions: torch.Tensor
+    +seq_lens: torch.Tensor
+    +out_cache_loc: torch.Tensor
+    -token_to_kv_pool: AscendTokenToKVPool
+    -attn_backend: AscendAttnBackend
+}
+
+' 配置层
+class ModelConfig {
+    +model_path: str
+    +hf_config: PretrainedConfig
+    +vocab_size: int
+    +num_hidden_layers: int
+    +head_dim: int
+    +num_key_value_heads: int
+}
+
+class ModelRunnerCore {
+    +device: str
+    +model_config: ModelConfig
+    +page_size: int
+    +dtype: torch.dtype
+}
+
+' 注意力后端层
+class AscendAttnBackend {
+    +init_forward_metadata()
+    +gen_attention_mask()
+    -device: str
+    -page_size: int
+    -forward_metadata: ForwardMetadata
+    -native_attn: TorchNativeAttnBackend
+}
+
+' KV缓存管理层
+class AscendTokenToKVPool {
+    +alloc()
+    +free()
+    -size: int
+    -page_size: int
+    -dtype: torch.dtype
+    -head_num: int
+    -head_dim: int
+    -layer_num: int
+}
+
+' 图优化层
+class NPUGraphRunner {
+    +replay()
+    +replay_prepare()
+    +_capture_graph()
+    -attn_backend: AscendAttnBackend
+    -model: TransformersForCausalLM
+    -token_to_kv_pool: AscendTokenToKVPool
+}
+
+' 辅助组件
+class RadixAttention {
+    +forward()
+    -layer_id: int
+    -quant_config: QuantizationConfig
+}
+
+class LogitsProcessor {
+    +__call__()
+    -config: PretrainedConfig
+}
+
+' 组合关系 (强依赖)
+ModelFromTransformersTest *-- TransformersForCausalLM
+ModelFromTransformersTest *-- ForwardBatch
+ModelFromTransformersTest *-- ModelRunnerCore
+ModelFromTransformersTest *-- AscendAttnBackend
+ModelFromTransformersTest *-- AscendTokenToKVPool
+ModelFromTransformersTest *-- NPUGraphRunner
+ModelFromTransformersTest *-- ModelConfig
+
+TransformersForCausalLM *-- RadixAttention
+TransformersForCausalLM *-- LogitsProcessor
+
+ForwardBatch *-- AscendTokenToKVPool
+ForwardBatch *-- AscendAttnBackend
+
+NPUGraphRunner *-- AscendAttnBackend
+NPUGraphRunner *-- TransformersForCausalLM
+NPUGraphRunner *-- AscendTokenToKVPool
+
+AscendAttnBackend *-- ModelRunnerCore
+
+' 调用关系 (方法调用)
+ModelFromTransformersTest ..> TransformersForCausalLM : forward()
+ModelFromTransformersTest ..> NPUGraphRunner : replay()
+ModelFromTransformersTest ..> AscendAttnBackend : init_forward_metadata()
+
+TransformersForCausalLM ..> LogitsProcessor : __call__()
+
+RadixAttention ..> ForwardBatch : 使用批次数据
+RadixAttention ..> AscendAttnBackend : 获取注意力后端
+
+@enduml
