@@ -1,0 +1,416 @@
+@startuml VERL核心架构图
+
+title VERL (Verification of RL) 核心架构
+
+' ==========================================
+' 核心抽象类和接口
+' ==========================================
+
+abstract class Worker {
+    + rank: int
+    + world_size: int
+    + _master_addr: str
+    + _master_port: str
+    --
+    + __init__(cuda_visible_devices=None)
+    + get_master_addr_port(): tuple[str, str]
+    + execute_with_func_generator(func, *args, **kwargs)
+    + execute_func_rank_zero(func, *args, **kwargs)
+}
+
+abstract class WorkerGroup {
+    + _workers: list
+    + _worker_names: list
+    + _world_size: int
+    --
+    + world_size: int
+    + _is_worker_alive(worker): bool
+    + start_worker_aliveness_check(every_n_seconds=1)
+    + _bind_worker_method(user_defined_cls, func_generator)
+}
+
+class ResourcePool {
+    + _store: list[int]
+    + max_colocate_count: int
+    + n_gpus_per_node: int
+    --
+    + world_size: int
+    + add_node(process_count)
+    + local_world_size_list(): list[int]
+    + local_rank_list(): list[int]
+}
+
+' ==========================================
+' 单控制器架构
+' ==========================================
+
+class RayResourcePool {
+    + pgs: list[PlacementGroup]
+    + use_gpu: bool
+    + name_prefix: str
+    + detached: bool
+}
+
+class ResourcePoolManager {
+    + resource_pool_spec: dict[str, list[int]]
+    + mapping: dict[Role, str]
+    + resource_pool_dict: dict[str, RayResourcePool]
+    --
+    + create_resource_pool(): 创建Ray资源池
+    + get_resource_pool(role: Role): RayResourcePool
+    + get_n_gpus(): int 获取GPU数量
+    + _check_resource_available(): 检查资源可用性
+}
+
+class AgentLoopManager {
+    + config: DictConfig
+    + worker_group: RayWorkerGroup
+    + reward_model_manager: RewardModelManager
+    + rollout_replica_class: type
+    + agent_loop_workers_class: type
+    --
+    + __init__(config, worker_group, rm_resource_pool)
+    + _initialize_llm_servers(): 初始化LLM服务器
+    + _init_agent_loop_workers(): 初始化代理循环工作器
+    + generate_sequences(data: DataProto): DataProto 异步生成序列
+    + sleep(): 休眠
+    + wake_up(): 唤醒
+}
+
+class RewardLoopManager {
+    + config: DictConfig
+    + reward_model_manager: RewardModelManager
+    + reward_router_address: str
+    + reward_loop_workers: list[RewardLoopWorker]
+    --
+    + __init__(config, rm_resource_pool)
+    + _init_reward_loop_workers(): 初始化奖励循环工作器
+    + compute_rm_score(data: DataProto): DataProto 计算奖励分数
+    + sleep(): 休眠
+    + wake_up(): 唤醒
+}
+
+class RayWorkerGroup {
+    + resource_pool: RayResourcePool
+    + wg_dict: dict
+    + device_name: str
+    --
+    + _init_with_resource_pool(resource_pool, ray_cls_with_init, bin_pack, detached)
+    + _create_worker(rank, pg_idx, pg, local_rank, ...)
+    + execute_all_async(method_name, *args, **kwargs)
+    + execute_all_sync(method_name, *args, **kwargs)
+}
+
+' ==========================================
+' 工作器组件
+' ==========================================
+
+abstract class BasePPOActor {
+    + config: DictConfig
+    --
+    + {abstract} compute_log_prob(data: DataProto): torch.Tensor
+    + {abstract} update_policy(data: DataProto): dict
+}
+
+abstract class BasePPOCritic {
+    + config: DictConfig
+    --
+    + {abstract} compute_values(data: DataProto): torch.Tensor
+    + {abstract} update_critic(data: DataProto)
+}
+
+abstract class BaseRollout {
+    + config: RolloutConfig
+    + model_config: HFModelConfig
+    + device_mesh: DeviceMesh
+    --
+    + {abstract} resume(tags: list[str])
+    + {abstract} update_weights(weights: Generator)
+    + {abstract} release()
+    + generate_sequences(prompts: DataProto): DataProto
+}
+
+abstract class BaseRewardModel {
+    + config: DictConfig
+    --
+    + {abstract} compute_reward(data: DataProto): torch.Tensor
+}
+
+abstract class BaseEngine {
+    + config: DictConfig
+    --
+    + {abstract} forward(batch: dict): torch.Tensor
+    + {abstract} backward(loss: torch.Tensor)
+}
+
+' ==========================================
+' 具体实现类
+' ==========================================
+
+class DPActor {
+    + model: torch.nn.Module
+    + optimizer: torch.optim.Optimizer
+}
+
+class MegatronActor {
+    + model: MegatronModel
+    + optimizer: torch.optim.Optimizer
+}
+
+class DPCritic {
+    + model: torch.nn.Module
+    + optimizer: torch.optim.Optimizer
+}
+
+class MegatronCritic {
+    + model: MegatronModel
+    + optimizer: torch.optim.Optimizer
+}
+
+class VLLMRollout {
+    + llm: vLLM
+    + tokenizer: AutoTokenizer
+}
+
+class SGLangRollout {
+    + server: SGLangServer
+    + tokenizer: AutoTokenizer
+}
+
+class DPRewardModel {
+    + model: torch.nn.Module
+    + tokenizer: AutoTokenizer
+}
+
+class MegatronRewardModel {
+    + model: MegatronModel
+    + tokenizer: AutoTokenizer
+}
+
+class FSDPEngine {
+    + model: FSDPModel
+    + optimizer: torch.optim.Optimizer
+    + lr_scheduler: LRScheduler
+}
+
+class MegatronEngine {
+    + model: MegatronModel
+    + optimizer: torch.optim.Optimizer
+    + lr_scheduler: LRScheduler
+}
+
+' ==========================================
+' 训练器和算法
+' ==========================================
+
+class TaskRunner {
+    Ray远程任务执行器（封装训练逻辑）
+    + role_worker_mapping: dict[Role, WorkerType]
+    + mapping: dict[Role, str] 角色到资源池映射
+    --
+    + add_actor_rollout_worker(config): 添加演员+rollout工作器
+    + add_critic_worker(config): 添加评论家工作器
+    + add_reward_model_worker(config): 添加奖励模型工作器
+    + add_ref_policy_worker(config, ref_cls): 添加参考策略工作器
+    + init_resource_pool_mgr(config): 初始化资源池管理器
+    + run(config): 执行PPO训练流程
+}
+
+class RayPPOTrainer {
+    PPO训练（主进程）：rollout(policy_gen+ref_gen=>reward) => critic => update actor+critic
+    + tokenizer: AutoTokenizer
+    + train_dataloader: StatefulDataLoader
+    + val_dataloader: StatefulDataLoader
+    + actor_rollout_wg: RayWorkerGroup Actor工作组
+    + critic_wg: RayWorkerGroup Critic工作组（可选）
+    + ref_policy_wg: RayWorkerGroup RefPolicy工作组（可选）
+    + rm_wg: RayWorkerGroup RewardModel工作组（可选）
+    + async_rollout_manager: AsyncRolloutManager
+    + reward_loop_manager: RewardLoopManager
+    + processor: Optional[Processor]
+    + role_worker_mapping: dict[Role, WorkerType]
+    + resource_pool_manager: ResourcePoolManager 资源池（管理worker资源）
+    + config: DictConfig
+    --
+    + __init__(config, tokenizer, role_worker_mapping, resource_pool_manager, ...)
+    + _create_dataloader(train_dataset, val_dataset) 创建dataloader
+    + init_workers() 初始化worker（actor/critic/rollout/rm/reward_model），caller调用
+    + _load_checkpoint() 加载断点
+    + _validate() validation环节
+    + _compute_advantage(rollout_data: DataProto): DataProto
+    + _update_policy_and_value(data: DataProto): dict
+    + fit() 训练循环（通过RPC调用WorkerGroup进行计算），caller调用
+}
+
+class AdvantageEstimator {
+    + GAE: str
+    + GRPO: str
+    + REINFORCE_PLUS_PLUS: str
+    --
+    + {static} compute_advantage(...): torch.Tensor
+}
+
+enum Role {
+    Actor = 0
+    Rollout = 1
+    ActorRollout = 2
+    Critic = 3
+    RefPolicy = 4
+    RewardModel = 5
+    ActorRolloutRef = 6
+    Env = 7
+}
+
+note right of Role : 定义训练过程中的角色\n用于角色到工作器类型的映射\n支持动态扩展新角色
+
+note right of ResourcePoolManager : 资源池管理器\n管理分布式训练的资源分配\n将角色映射到具体的资源池\n支持FSDP和Megatron后端
+
+note right of AgentLoopManager : 异步代理循环管理器\n管理异步rollout过程\n协调推理和奖励计算\n支持流式生成和缓存管理
+
+note right of RewardLoopManager : 奖励循环管理器\n管理奖励模型的分布式计算\n替代传统的RewardModelWorker\n支持高效的奖励分数计算
+
+' ==========================================
+' 数据协议
+' ==========================================
+
+class DataProto {
+    + batch: TensorDict
+    + non_tensor_batch: dict
+    + meta_info: dict
+    --
+    + __len__(): int
+    + __getitem__(item): DataProto | DataProtoItem
+    + select_idxs(indices): DataProto
+    + slice(start, stop, step): DataProto
+    + concat(other: DataProto): DataProto
+    + chunk(chunks: int): list[DataProto]
+    + union(other: DataProto): DataProto
+    + make_iterator(mini_batch_size, epochs, seed, dataloader_kwargs)
+    + to(device): DataProto
+    + select(batch_keys, non_tensor_keys, meta_keys): DataProto
+    + reorder(indices): DataProto
+}
+
+class DataProtoItem {
+    + batch: TensorDict
+    + non_tensor_batch: dict
+    + meta_info: dict
+}
+
+' ==========================================
+' 装饰器和分发机制
+' ==========================================
+
+class Dispatch {
+    + ONE_TO_ALL: str
+    + DP_COMPUTE_PROTO_WITH_FUNC: str
+    + ALL_TO_ALL: str
+}
+
+enum Execute {
+    RANK_ZERO
+    ALL
+}
+
+' ==========================================
+' 继承关系 (extends)
+' ==========================================
+
+RayResourcePool ..|> ResourcePool : extends
+RayWorkerGroup ..|> WorkerGroup : extends
+
+DPActor ..|> BasePPOActor : extends
+MegatronActor ..|> BasePPOActor : extends
+
+DPCritic ..|> BasePPOCritic : extends
+MegatronCritic ..|> BasePPOCritic : extends
+
+VLLMRollout ..|> BaseRollout : extends
+SGLangRollout ..|> BaseRollout : extends
+
+DPRewardModel ..|> BaseRewardModel : extends
+MegatronRewardModel ..|> BaseRewardModel : extends
+
+FSDPEngine ..|> BaseEngine : extends
+MegatronEngine ..|> BaseEngine : extends
+
+' ==========================================
+' 组合关系 (*--)
+' ==========================================
+
+WorkerGroup *-- Worker : contains
+
+RayWorkerGroup *-- RayResourcePool : uses
+
+TaskRunner *-- Role : uses for role mapping
+TaskRunner *-- ResourcePoolManager : creates and manages
+TaskRunner ..> RayPPOTrainer : creates and executes
+
+RayPPOTrainer *-- RayWorkerGroup : manages
+RayPPOTrainer *-- Role : uses for role mapping
+RayPPOTrainer *-- ResourcePoolManager : uses
+RayPPOTrainer *-- AgentLoopManager : uses for async rollout
+RayPPOTrainer *-- RewardLoopManager : uses for reward computation
+
+ResourcePoolManager *-- RayResourcePool : manages
+ResourcePoolManager *-- Role : uses for mapping
+
+AgentLoopManager *-- RayWorkerGroup : manages
+AgentLoopManager *-- RewardModelManager : manages (optional)
+
+RewardLoopManager *-- RewardModelManager : manages
+RewardLoopManager *-- RewardLoopWorker : manages
+
+RayWorkerGroup *-- BasePPOActor : contains
+RayWorkerGroup *-- BasePPOCritic : contains
+RayWorkerGroup *-- BaseRollout : contains
+RayWorkerGroup *-- BaseRewardModel : contains
+
+' ==========================================
+' 调用关系 (..>)
+' ==========================================
+
+RayPPOTrainer ..> AgentLoopManager : generate_sequences()
+RayPPOTrainer ..> RewardLoopManager : compute_rm_score()
+
+AgentLoopManager ..> RayWorkerGroup : execute methods
+AgentLoopManager ..> BaseRollout : generate_sequences()
+AgentLoopManager ..> DataProto : generate_sequences()
+
+RewardLoopManager ..> RewardLoopWorker : compute_score_batch()
+RewardLoopManager ..> DataProto : compute_rm_score()
+
+RayWorkerGroup ..> BaseRollout : generate_sequences()
+RayWorkerGroup ..> BaseRewardModel : compute_reward()
+RayWorkerGroup ..> BasePPOActor : compute_log_prob()
+RayWorkerGroup ..> BasePPOCritic : compute_values()
+RayWorkerGroup ..> BasePPOActor : update_policy()
+RayWorkerGroup ..> BasePPOCritic : update_critic()
+
+BaseRollout ..> DataProto : generate_sequences()
+BasePPOActor ..> DataProto : compute_log_prob()
+BasePPOCritic ..> DataProto : compute_values()
+BaseRewardModel ..> DataProto : compute_reward()
+
+RayWorkerGroup ..> Worker : execute methods
+
+' ==========================================
+' 依赖关系
+' ==========================================
+
+BaseRollout ..> BaseEngine : uses for inference
+BasePPOActor ..> BaseEngine : uses for training
+BasePPOCritic ..> BaseEngine : uses for training
+BaseRewardModel ..> BaseEngine : uses for inference
+
+note right of DataProto : 数据交换协议\nVERL的核心数据结构\n支持TensorDict和非张量数据\n提供丰富的操作：索引、切片、分块、合并\n支持分布式数据处理和批处理
+
+note right of RayWorkerGroup : 分布式工作器管理\n支持Ray集群调度\n处理工作器生命周期
+
+note right of TaskRunner : Ray远程任务执行器\n封装PPO训练逻辑\n动态组装训练组件\n配置驱动的架构
+
+note right of RayPPOTrainer : 分布式PPO训练器\n使用Ray后端\n协调各组件工作\n管理训练循环
+
+note right of Worker : 基础分布式工作器\n处理环境配置\n支持远程方法调用
+
+@enduml

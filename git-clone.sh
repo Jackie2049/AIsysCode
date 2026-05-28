@@ -14,7 +14,7 @@ git clone https://github.com/fanshiqing/grouped_gemm.git
 cd train-code
 git clone https://github.com/volcengine/verl.git
 cd verl
-git checkout v0.6.0
+git checkout v0.7.0
 
 # --- infer code ---
 

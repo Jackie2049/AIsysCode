@@ -1,0 +1,508 @@
+ @startuml vLLM宏观架构
+
+  title vLLM整体架构
+
+  legend right
+  单进程 | InprocClient | EngineCore同进程
+  单引擎 | AsyncMPClient | 单实例多进程
+  多引擎-外部LB | DPAsyncMPClient | K8s部署
+  多引擎-内部LB | DPLBAsyncMPClient | 本机负载均衡
+  endlegend
+
+rectangle "V0架构" {
+  skinparam rectangle {
+    'BorderStyle dashed
+    BorderColor #888888
+    BackgroundColor transparent
+  }
+
+  class LLM {
+      对外编程接口
+      +generate() 生成
+      +chat() 对话
+			+classify() 分类
+			+score() 评分
+      +embed() 向量化
+  }
+
+	rectangle "V0架构engine层" {
+  skinparam rectangle {
+    BorderStyle dashed
+    BorderColor #888888
+    BackgroundColor transparent
+  }
+
+	  class LLMEngine {
+	      引擎层（同步模式，V0架构）
+	      +add_request() 提交推理请求（request）
+	      +step() 单步推理
+	  }
+	
+	  class AsyncLLMEngine {
+				引擎层（异步模式，V0架构）
+				包装LLMEngine
+				+add_request() 提交推理请求（request）
+				+run_engine_loop() 引擎处理循环
+				+step_async() 单步推理
+	  }
+		AsyncLLMEngine ..> LLMEngine
+	
+	}
+
+}
+
+rectangle "host前台进程" {
+  skinparam rectangle {
+    'BorderStyle dashed
+    BorderColor #888888
+    BackgroundColor transparent
+  }
+
+	rectangle "serving层" {
+	  skinparam rectangle {
+	    BorderStyle dashed
+	    BorderColor #888888
+	    BackgroundColor transparent
+	  }
+
+		class fastapi.APIRouter {
+			暴露API
+			对话接口：/v1/chat/completions
+			分类接口：/classify
+			唤醒接口：/wake_up
+			休眠接口：/sleep
+			...
+		}
+		fastapi.APIRouter ..> OpenAIServingChat: POST /v1/chat/completions
+		fastapi.APIRouter ..> OpenAIServingClassification: POST /classify
+		fastapi.APIRouter ..> EngineClient: POST /wake_up、/sleep
+
+		class OpenAIServing {
+			服务化接口（基类）
+			-engine_client 推理服务客户端
+			+beam_search() 实现BeamSearch特性
+		}
+		OpenAIServing *-- EngineClient: self.engine_client
+
+		class OpenAIServingChat extends OpenAIServing {
+			对话接口（子类）
+			+create_chat_completions()
+		}
+
+		class OpenAIServingClassification extends OpenAIServing {
+			分类接口（子类）
+			+create_classify()
+		}
+
+		abstract EngineClient {
+			推理服务客户端
+			+generate() 处理推理请求
+			+abort(request_id) 中断推理请求
+			+wake_up() 唤醒推理服务
+			+sleep() 休眠推理请求
+			+update_weights() 更新权重
+		}
+
+	  class AsyncLLM implements EngineClient {
+	      异步客户端（V1架构）
+				AsyncLLM/EngineCore分别作为前台/后台
+				实现了serving/engine原生异步
+	      +add_request() 提交推理请求（request）
+				+output_handler() 处理返回的结果（response）
+	  }
+		AsyncLLMEngine ..> AsyncLLM: V0版本下启用V1架构（VLLM_USE_V1）
+
+		class Processor {
+			请求处理器
+			+process_inputs()
+		}
+
+		class OutputProcessor {
+				输出处理器
+				+process_outputs()
+		}
+	}
+	
+	rectangle "engine层（EngineCore客户端）" {
+		skinparam rectangle {
+			BorderStyle dashed
+			BorderColor #888888
+			BackgroundColor transparent
+		}
+
+		abstract EngineCoreClient {
+				通信客户端（抽象类），访问推理后端EngineCore
+				+make_client() 工厂方法（Inproc/SyncMPC/AsyncMPC...）
+				+send_request()
+				+get_output()
+				+shutdown()
+			
+		}
+	
+		class InprocClient implements EngineCoreClient {
+				同进程客户端（子类）
+				TODO
+		}
+	
+		class MPClient implements EngineCoreClient {
+				多进程客户端（子类）
+				TODO
+		}
+
+		class SyncMPClient implements MPClient {
+				同步多进程客户端（子类）
+				TODO
+		}
+	
+		class AsyncMPClient implements MPClient {
+				异步多进程客户端（子类）
+				TODO
+		}
+	
+		class DPAsyncMPClient extends AsyncMPClient{
+				DP异步客户端(外部LB子类)
+				TODO
+		}
+	
+		class DPLBAsyncMPClient extends AsyncMPClient {
+				DP异步客户端(内部LB子类)
+				TODO
+		}
+	
+		class DPCoordinator {
+				DP协调器进程
+				收集负载统计
+				广播同步信号
+				TODO
+		}
+	}
+}
+
+rectangle "host后台进程" {
+	skinparam rectangle {
+		BorderStyle dashed
+		BorderColor #888888
+		BackgroundColor transparent
+	}
+
+	rectangle "V1架构engine层（EngineCore服务端）" {
+		skinparam rectangle {
+			BorderStyle dashed
+			BorderColor #888888
+			BackgroundColor transparent
+		}
+	
+	  class EngineCore {
+	      推理引擎（基类）
+				接收serving组装的推理请求
+				+run_engine_core() 拉起后台进程（ZMQ/多DP）
+	      +add_request()
+	      +step() 推理后端单步推理（schedule=>execute=>output）
+	  }
+	
+		class EngineCoreProc implements EngineCore {
+				ZMQ推理后端进程（子类）
+				+input_queue 请求队列（request）
+				+output_queue 结果队列（response）
+				+run_busy_loop() 接受和处理推理请求
+		}
+	
+		class DPEngineCoreProc implements EngineCoreProc {
+				多DP推理后端进程（子类）
+				+run_busy_loop() 接受和处理推理请求
+		}
+
+	}
+
+	rectangle "executor层" {
+		skinparam rectangle {
+			BorderStyle dashed
+			BorderColor #888888
+			BackgroundColor transparent
+		}
+
+		abstract ExecutorBase {
+			执行器（抽象类，V0架构）
+			管理多加速器worker，闭环推理执行
+			+collective_rpc() RPC调用worker进行执行
+			+execute_model() 执行推理
+			+wake_up() 唤醒（加载权重+KvCache）
+			+sleep() 休眠（卸载权重+KvCache）
+		}
+
+	  abstract Executor extends ExecutorBase {
+	      执行器（抽象类，V1架构）
+				+get_class() 工厂方法（uni/mp/ray/external）
+	  }
+	
+		class UniProcExecutor {
+				单进程执行器（子类）
+				TODO
+		}
+	
+	  class MultiprocExecutor {
+	      MP多进程执行器（子类）
+				（基于MP实现多进程）
+				（基于MQ实现进程间通信）
+				TODO
+	  }
+	
+	  class RayDistributedExecutor {
+	      Ray分布式执行器（子类）
+				+workers <RayWorkerWrapper>
+				+pp_tp_workers <RayWorkerWrapper>: worker组（按PP阶段分成多个TP组）
+				+tp_driver_workers: 每个TP组的master
+				+non_driver_workers: 每个TP组的slave
+				+execute_model(): 执行推理
+				+_run_workers(): 基于ray让worker执行start_worker_execution_loop()
+				+_driver_execute_model(): 基于ray让master执行execute_model()
+	  }
+		'RayDistributedExecutor *-- RayWorkerWrapper
+	
+		class ExecutorWithExternalLauncher {
+				外部执行器（子类）
+				TODO
+		}
+
+	}
+
+	rectangle "scheduler层" {
+		skinparam rectangle {
+			BorderStyle dashed
+			BorderColor #888888
+			BackgroundColor transparent
+		}
+
+	  class Scheduler {
+	      调度器
+	      +schedule() 调度推理请求
+	  }
+	
+	  class KVCacheManager {
+	      KV Cache管理（虚线管理）
+	  }
+
+	}
+
+}
+
+rectangle "device工作进程" {
+		skinparam rectangle {
+			'BorderStyle dashed
+			BorderColor #888888
+			BackgroundColor transparent
+		}
+
+	rectangle "worker层" {
+		skinparam rectangle {
+				BorderStyle dashed
+				BorderColor #888888
+				BackgroundColor transparent
+			}
+
+		abstract WorkerWrapperBase {
+				worker包装（抽象类）
+				用于worker的lazy_init
+				+workers <WorkerBase>
+				+init_worker() 初始化worker
+				+execute_method() 
+		}
+
+		class RayWorkerWrapper implements WorkerWrapperBase {
+				子类
+				+execute_model_ray() 单worker执行推理
+		}
+
+		abstract WorkerBase {
+	      工作进程（抽象类）
+				+model_runner <ModelRunnerBase> 模型前向
+				+init_device() 初始化设备
+				+load_model() 加载模型和权重（=>model_runner.load_model()）
+	      +execute_model() 单worker执行推理
+	  }
+
+	  class Worker implements WorkerBase {
+	      GPU工作进程
+	  }
+	
+	  class NPUWorker implements WorkerBase {
+	      NPU工作进程（vLLM-Ascend）
+	  }
+	
+	}
+
+	rectangle "runner层" {
+		skinparam rectangle {
+			BorderStyle dashed
+			BorderColor #888888
+			BackgroundColor transparent
+		}
+
+		abstract ModelRunnerBase {
+				模型运行时（抽象类）
+				+prepare_model_input() 准备模型输入（input)
+				+execute_model() 模型前向（forward）
+		}
+
+		class GPUModelRunner implements ModelRunnerBase {
+				GPU模型运行时（子类）
+				+graph_runner <CUDAGraphRunner> 图运行时
+				+cudagraph_batch_sizes <List[Int]> 要捕获的batch_size
+				+graph_memory_pool 捕获的图
+				+model <torch.nn.Module> PyTorch模型实例
+				+drafter <xxProposer> 草稿模型
+				+attn_backend <AttentionBackend> 注意力后端
+				+sampler 随机数采样器
+				+load_model() 加载模型和权重
+				+capture_model() 捕获model在预设batch_size下的CUDAGraph
+				+execute_model() 模型运行（forward）
+		}
+
+		class NPUModelRunner implements GPUModelRunner {
+				NPU模型运行时（子类）
+		}
+
+		rectangle "graph_runner层" {
+			skinparam rectangle {
+				BorderStyle dashed
+				BorderColor #888888
+				BackgroundColor transparent
+			}
+
+			class CUDAGraphRunner
+
+		}
+
+	}
+
+	rectangle "loader层" {
+			skinparam rectangle {
+				BorderStyle dashed
+				BorderColor #888888
+				BackgroundColor transparent
+			}
+
+			abstract BaseModelLoader {
+				权重加载（抽象类）
+				+load_model() 加载模型和权重
+			}
+
+			class AutoWeightsLoader {
+				为module递归加载权重
+				+module <torch.nn.Module> 要加载权重的模块
+				+load_weights() 加载权重到module
+			}
+	}
+
+	rectangle "modeling层" {
+		skinparam rectangle {
+				BorderStyle dashed
+				BorderColor #888888
+				BackgroundColor transparent
+		}
+
+	rectangle "模型仓" {
+		skinparam rectangle {
+				BorderStyle dashed
+				BorderColor #888888
+				BackgroundColor transparent
+		}
+
+		class initialize_model
+	  class get_model_architecture
+
+		class ModelRegistry {
+			模型架构注册表
+			+resolve_model_cls() => torch.nn.Module 匹配模型架构
+		}
+
+		class Qwen2ForCausalLM {
+			Qwen2自回归语言模型（面向任务的包装）
+			+model <torch.nn.Module> 模型本体
+			+lm_head <PPMissingLayer> hidden_states=>logits（投射到vocab维度上）
+			+logits_processor <LogitsProcessor>
+			+forward() 模型前向（=>model.forward()）
+			+compute_logits() hidden_states=>logits
+			+load_weights() 加载权重（=>model.load_weights()）
+		}
+
+		class Qwen2Model {
+			Qwen2模型（模型本体）
+			+embed_tokens <VocabParallelEmbedding> 嵌入层
+			+norm <RMSNorm> 归一化运算
+			+forward() 模型前向
+			+load_weights() 加载权重（=>param.weight_loader()）
+		}
+
+	}
+
+	rectangle "注意力后端" {
+		skinparam rectangle {
+				BorderStyle dashed
+				BorderColor #888888
+				BackgroundColor transparent
+		}
+		
+		abstract AttentionBackend {
+			注意力后端（抽象类）
+			+get_impl_cls() -> <AttentionImpl> 工厂方法
+	  }
+
+		class FlashAttentionBackend implements AttentionBackend {
+			FA注意力后端（子类）
+		}
+
+		abstract AttentionImpl {
+			注意力实现（抽象类）
+			+forward() 注意力计算
+		}
+
+		class FlashAttentionImpl implements AttentionImpl {
+			FA注意力实现（子类）
+		}
+	}
+		
+	}
+
+}
+
+  ' 继承关系
+  Executor <|-- MultiprocExecutor
+  Executor <|-- RayDistributedExecutor
+	Executor <|-- UniProcExecutor
+	Executor <|-- ExecutorWithExternalLauncher
+
+  ' 关联关系
+  LLM *-- LLMEngine : 同步引擎
+  LLM *-- AsyncLLMEngine : 异步引擎
+  'LLM *-- AsyncLLM : V1引擎
+  AsyncLLM *-- Processor : 输入处理
+  AsyncLLM *-- OutputProcessor : 输出处理
+  AsyncLLM *-- EngineCoreClient : 与后台进程（引擎）通信
+  EngineCore *-- Executor : call执行器
+  Executor *-- WorkerWrapperBase : 管理worker
+  EngineCore *-- Scheduler : call调度器
+  Scheduler *-- KVCacheManager : 管理KV Cache
+	RayDistributedExecutor *-- RayWorkerWrapper
+	WorkerWrapperBase *-- WorkerBase
+	WorkerBase *-- ModelRunnerBase
+	Worker *-- GPUModelRunner
+	GPUModelRunner *-- CUDAGraphRunner
+	NPUWorker *-- NPUModelRunner
+	GPUModelRunner *-- AttentionBackend
+	GPUModelRunner ..> BaseModelLoader
+	BaseModelLoader ..> initialize_model
+	initialize_model ..> get_model_architecture
+	get_model_architecture ..> ModelRegistry
+	ModelRegistry ..> Qwen2ForCausalLM
+	Qwen2ForCausalLM ..> Qwen2Model
+	AttentionBackend *-- AttentionImpl
+	Qwen2Model ..> AutoWeightsLoader
+
+  ' DP通信
+  DPCoordinator --> EngineCore : 推理请求（基于ZMQ进行IPC）
+  EngineCore --> DPCoordinator : 负载统计
+  DPAsyncMPClient --> DPCoordinator : 订阅统计
+  DPLBAsyncMPClient --> DPCoordinator : 订阅统计
+
+  @enduml

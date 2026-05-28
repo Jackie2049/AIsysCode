@@ -1,0 +1,118 @@
+@startuml Grouped GEMM Architecture
+
+title Grouped GEMM for MoE - 核心架构图
+
+package "Python Frontend Layer" as python_frontend {
+    package "grouped_gemm" as main_package {
+
+        class "ops.py" as ops_module {
+            + gmm(a, b, batch_sizes, trans_b)
+            + permute(input_act, indices, num_out_tokens, max_token_num)
+            + unpermute(input_act, row_id_map, probs)
+            + sinkhorn_kernel(cost, tol)
+        }
+
+        class "GroupedGemm" as grouped_gemm_class {
+            + forward(ctx, a, b, batch_sizes, trans_b)
+            + backward(ctx, grad)
+        }
+
+        class "PermuteMoE_topK" as permute_class {
+            + forward(ctx, input_act, indices, num_out_tokens, max_token_num)
+            + backward(ctx, permuted_act_grad, _)
+        }
+
+        class "UnpermuteMoE_topK" as unpermute_class {
+            + forward(ctx, input_act, row_id_map, probs)
+            + backward(ctx, unpermuted_act_grad)
+        }
+
+        class "backend.py" as backend_module {
+            + gmm(a, b, batch_sizes, trans_a, trans_b, c)
+            + permute(input, indices, num_out_tokens, workspace, max_expanded_token_num)
+            + unpermute(input, row_id_map, prob, max_tokens, num_topK)
+            + sinkhorn(cost, tol)
+        }
+    }
+}
+
+package "C++ CUDA Backend Layer" as cuda_backend {
+    package "csrc" as csrc_package {
+
+        class "grouped_gemm.cu" as grouped_gemm_cu {
+            + GroupedGemm(a, b, c, batch_sizes, trans_a, trans_b)
+            - MakeProblemSizes(b, batch_sizes)
+            - MakeArguments(a, b, c, batch_sizes)
+        }
+
+        class "permute.cu" as permute_cu {
+            + moe_permute_topK_op(input, indices, num_out_tokens, workspace, max_expanded_token_num)
+            + moe_recover_topK_op(input, row_id_map, prob_opt, num_tokens, num_topK)
+            + moe_recover_topK_bwd_op(input_bwd, input_fwd, row_id_map, prob)
+        }
+
+        class "sinkhorn.cu" as sinkhorn_cu {
+            + sinkhorn(cost, tol)
+        }
+
+        class "ops.cu" as ops_cu {
+            + PYBIND11_MODULE bindings
+        }
+    }
+}
+
+package "External Dependencies" as external_deps {
+    class "CUTLASS" as cutlass {
+        + GemmGrouped kernel
+        + Tensor operations
+        + Memory management
+    }
+
+    class "PyTorch" as pytorch {
+        + torch::Tensor
+        + torch::autograd::Function
+        + CUDA extensions
+    }
+
+    class "CUDA Runtime" as cuda {
+        + cuBLAS
+        + CUDA streams
+        + Memory operations
+    }
+}
+
+' 关系定义
+python_frontend --> cuda_backend : 调用C++扩展
+backend_module --> ops_cu : Python绑定
+grouped_gemm_class --> backend_module : backend.gmm()
+permute_class --> backend_module : backend.permute()
+unpermute_class --> backend_module : backend.unpermute()
+ops_module --> backend_module : backend.sinkhorn()
+
+grouped_gemm_cu --> cutlass : 使用CUTLASS库
+grouped_gemm_cu --> cuda : CUDA运行时
+permute_cu --> cuda : CUDA运行时
+sinkhorn_cu --> cuda : CUDA运行时
+
+cuda_backend --> pytorch : 继承torch扩展
+python_frontend --> pytorch : 基于PyTorch
+
+' 数据流
+note right of permute_class : 令牌排列\n[input_act, indices] -> [permuted_act, row_id_map]
+note right of unpermute_class : 令牌逆排列\n[permuted_act, row_id_map, probs] -> [output_act]
+note right of grouped_gemm_class : 分组矩阵乘法\n[a, b, batch_sizes] -> [c]
+
+' 核心功能说明
+note as CoreFunctions
+    <b>核心功能模块:</b>
+    • <b>Grouped GEMM:</b> 高效的分组矩阵乘法，使用CUTLASS优化
+    • <b>Permute/Unpermute:</b> MoE模型中token到专家的分配/回收
+    • <b>Sinkhorn:</b> 负载均衡算法，用于专家分配优化
+end note
+
+@enduml
+
+
+
+
+

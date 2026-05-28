@@ -1,0 +1,237 @@
+@startuml Megatron-GPT预训练核心架构
+
+title Megatron-GPT预训练核心架构（pretrain_gpt.py完整流程）
+
+package "入口脚本" as entry {
+    class pretrain_gpt.py {
+        + get_batch(data_iterator, vp_stage=None)
+        + loss_func(loss_mask, output_tensor, model)
+        + forward_step(data_iterator, model, return_schedule_plan)
+        + is_dataset_built_on_rank(vp_stage=None)
+        + core_gpt_dataset_config_from_args(args)
+        + train_valid_test_datasets_provider(train_val_test_num_samples, vp_stage=None)
+        --
+        + __main__: 调用pretrain()函数
+    }
+}
+
+package "训练框架" as training {
+    class pretrain {
+        + train_valid_test_dataset_provider
+        + model_provider
+        + model_type
+        + forward_step_func
+        --
+        + 初始化Megatron
+        + setup_model_and_optimizer()
+        + build_train_valid_test_data_iterators()
+        + train()
+    }
+
+    class train {
+        + forward_step_func
+        + model
+        + optimizer
+        + train_data_iterator
+        --
+        + 训练循环
+        + 验证
+        + 检查点保存
+    }
+
+    class setup_model_and_optimizer {
+        --
+        + get_model(model_provider_func, model_type)
+        + get_megatron_optimizer()
+        + get_optimizer_param_scheduler()
+    }
+}
+
+package "模型构建" as model_building {
+    class model_provider {
+        + model_builder: Callable
+        + pre_process: bool
+        + post_process: bool
+        --
+        + 调用model_builder构建模型
+    }
+
+    class gpt_builder {
+        + args
+        + pre_process
+        + post_process
+        + vp_stage
+        --
+        + core_transformer_config_from_args()
+        + get_gpt_layer_local_spec()
+        + GPTModel()
+    }
+
+    class GPTModel {
+        + config: TransformerConfig
+        + transformer_layer_spec
+        + vocab_size
+        + max_sequence_length
+        --
+        + forward(input_ids, position_ids, attention_mask, labels)
+        + sharded_state_dict()
+    }
+}
+
+package "数据处理" as data_processing {
+    class train_valid_test_datasets_provider {
+        --
+        + GPTDatasetConfig构建
+        + BlendedMegatronDatasetBuilder
+        + 返回train_ds, valid_ds, test_ds
+    }
+
+    class GPTDatasetConfig {
+        + random_seed: int
+        + sequence_length: int
+        + tokenizer: Tokenizer
+        + blend: blend配置
+        --
+        + reset_position_ids: bool
+        + reset_attention_mask: bool
+        + eod_mask_loss: bool
+    }
+
+    class BlendedMegatronDatasetBuilder {
+        + dataset_type: GPTDataset
+        + train_val_test_num_samples
+        + is_dataset_built_on_rank
+        + config: GPTDatasetConfig
+        --
+        + build() -> train_ds, valid_ds, test_ds
+    }
+
+    class GPTDataset {
+        + tokens: np.ndarray
+        + lengths: np.ndarray
+        + config: GPTDatasetConfig
+        --
+        + __len__()
+        + __getitem__(idx)
+    }
+}
+
+package "前向传播" as forward {
+    class forward_step {
+        + data_iterator
+        + model: GPTModel
+        --
+        + get_batch()
+        + model.forward()
+        + loss_func()
+        + 返回output_tensor, partial(loss_func)
+    }
+
+    class get_batch {
+        + data_iterator
+        + vp_stage
+        --
+        + get_batch_on_this_tp_rank()
+        + get_batch_on_this_cp_rank()
+        + 返回tokens, labels, loss_mask, attention_mask, position_ids
+    }
+
+    class loss_func {
+        + loss_mask: torch.Tensor
+        + output_tensor: torch.Tensor
+        + model: GPTModel
+        --
+        + 计算交叉熵损失
+        + 检查NaN/Inf
+        + 检查spiky loss
+        + 返回loss, num_tokens, reporting_metrics
+    }
+}
+
+package "配置系统" as config {
+    class core_transformer_config_from_args {
+        + args
+        --
+        + TransformerConfig创建
+        + 并行配置
+        + 优化器配置
+    }
+
+    class TransformerConfig {
+        + num_layers: int
+        + hidden_size: int
+        + num_attention_heads: int
+        + ffn_hidden_size: int
+        --
+        + __post_init__()
+        + pipeline_dtype
+        + use_cpu_initialization
+    }
+}
+
+package "分布式基础设施" as distributed {
+    class ParallelState {
+        --
+        + initialize_model_parallel()
+        + destroy_model_parallel()
+        + get_tensor_model_parallel_rank()
+        + get_data_parallel_rank()
+    }
+
+    class initialize_megatron {
+        --
+        + 设置分布式环境
+        + 初始化并行状态
+        + 设置随机种子
+        + 配置CUDA
+    }
+}
+
+' ================= 关系 =================
+' 入口调用关系
+pretrain_gpt.py ..> pretrain : 【main】调用pretrain()
+
+' 训练框架内部关系
+pretrain ..> setup_model_and_optimizer : 【1】设置模型和优化器
+pretrain ..> train_valid_test_datasets_provider : 【2】构建数据集
+pretrain ..> train : 【3】执行训练循环
+
+train ..> forward_step : 调用前向步骤
+
+' 模型构建关系
+pretrain ..> model_provider : 传入model_provider
+model_provider ..> gpt_builder : 调用gpt_builder
+gpt_builder ..> core_transformer_config_from_args : 获取配置
+gpt_builder ..> GPTModel : 创建GPTModel实例
+
+' 数据处理关系
+train_valid_test_datasets_provider ..> GPTDatasetConfig : 创建配置
+train_valid_test_datasets_provider ..> BlendedMegatronDatasetBuilder : 使用构建器
+BlendedMegatronDatasetBuilder ..> GPTDataset : 创建数据集实例
+
+' 前向传播关系
+forward_step ..> get_batch : 获取批次数据
+forward_step ..> GPTModel : 前向传播
+forward_step ..> loss_func : 计算损失
+
+' 配置关系
+gpt_builder ..> TransformerConfig : 使用配置
+
+' 分布式关系
+pretrain ..> initialize_megatron : 【0】初始化
+initialize_megatron ..> ParallelState : 初始化并行状态
+
+' 依赖关系说明
+pretrain_gpt.py --> model_provider : 导入
+pretrain_gpt.py --> gpt_builder : 导入
+pretrain ..> ParallelState : 使用
+GPTModel ..> ParallelState : 使用
+BlendedMegatronDatasetBuilder ..> ParallelState : 使用
+
+@enduml
+
+
+
+
+
+

@@ -127,3 +127,9 @@ RadixAttention ..> ForwardBatch : 使用批次数据
 RadixAttention ..> AscendAttnBackend : 获取注意力后端
 
 @enduml
+
+
+
+
+
+

@@ -1,0 +1,1061 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?><svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" contentScriptType="application/ecmascript" contentStyleType="text/css" height="3569px" preserveAspectRatio="none" style="width:5484px;height:3569px;" version="1.1" viewBox="0 0 5484 3569" width="5484px" zoomAndPan="magnify"><defs><filter height="300%" id="fgm7bxr7obhn8" width="300%" x="-1" y="-1"><feGaussianBlur result="blurOut" stdDeviation="2.0"/><feColorMatrix in="blurOut" result="blurOut2" type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 .4 0"/><feOffset dx="4.0" dy="4.0" in="blurOut2" result="blurOut3"/><feBlend in="SourceGraphic" in2="blurOut3" mode="normal"/></filter></defs><g><text fill="#000000" font-family="sans-serif" font-size="18" lengthAdjust="spacing" textLength="117" x="2677" y="17.4023">vLLM整体架构</text><!--MD5=[59c29db469113784fc65ed02a56a38ad]
+cluster V0架构--><rect fill="#FFFFFF" filter="url(#fgm7bxr7obhn8)" height="665.28" style="stroke:#888888;stroke-width:1.0;stroke-dasharray:7.0,7.0;" width="412" x="7" y="28.1992"/><text fill="#000000" font-family="sans-serif" font-size="14" font-weight="bold" lengthAdjust="spacing" textLength="47" x="189.5" y="43.7344">V0架构</text><!--MD5=[926460aef4106932588ed9f238f0744d]
+cluster V0架构engine层--><rect fill="#FFFFFF" filter="url(#fgm7bxr7obhn8)" height="417.55" style="stroke:#888888;stroke-width:1.0;stroke-dasharray:7.0,7.0;" width="264" x="131" y="251.9292"/><text fill="#000000" font-family="sans-serif" font-size="14" font-weight="bold" lengthAdjust="spacing" textLength="109" x="208.5" y="267.4644">V0架构engine层</text><!--MD5=[b9b119a6294b39fe958e8d9bd15de70f]
+cluster host前台进程--><rect fill="#FFFFFF" filter="url(#fgm7bxr7obhn8)" height="1196.97" style="stroke:#888888;stroke-width:1.0;stroke-dasharray:7.0,7.0;" width="745" x="443" y="462.6992"/><text fill="#000000" font-family="sans-serif" font-size="14" font-weight="bold" lengthAdjust="spacing" textLength="88" x="771.5" y="478.2344">host前台进程</text><!--MD5=[6765780fdbedfc4865117f365e77605a]
+cluster serving层（推理前端）--><rect fill="#FFFFFF" filter="url(#fgm7bxr7obhn8)" height="1129.97" style="stroke:#888888;stroke-width:1.0;stroke-dasharray:7.0,7.0;" width="697" x="467" y="505.6992"/><text fill="#000000" font-family="sans-serif" font-size="14" font-weight="bold" lengthAdjust="spacing" textLength="151" x="740" y="521.2344">serving层（推理前端）</text><!--MD5=[e861bee4c212b29e8fb51311b8e72156]
+cluster engine层（EngineCore客户端）--><rect fill="#FFFFFF" filter="url(#fgm7bxr7obhn8)" height="869.19" style="stroke:#888888;stroke-width:1.0;stroke-dasharray:7.0,7.0;" width="358" x="782" y="742.4792"/><text fill="#000000" font-family="sans-serif" font-size="14" font-weight="bold" lengthAdjust="spacing" textLength="213" x="854.5" y="758.0144">engine层（EngineCore客户端）</text><!--MD5=[27b0b241fb6b7a74e28277d281088f37]
+cluster host后台进程--><rect fill="#FFFFFF" filter="url(#fgm7bxr7obhn8)" height="751.81" style="stroke:#888888;stroke-width:1.0;stroke-dasharray:7.0,7.0;" width="1678" x="1212" y="1207.0692"/><text fill="#000000" font-family="sans-serif" font-size="14" font-weight="bold" lengthAdjust="spacing" textLength="88" x="2007" y="1222.6044">host后台进程</text><!--MD5=[da5b108fdb35aaef71d37d6882cbc7d8]
+cluster engine层（EngineCore服务端）--><rect fill="#FFFFFF" filter="url(#fgm7bxr7obhn8)" height="639.46" style="stroke:#888888;stroke-width:1.0;stroke-dasharray:7.0,7.0;" width="364" x="1442" y="1256.5492"/><text fill="#000000" font-family="sans-serif" font-size="14" font-weight="bold" lengthAdjust="spacing" textLength="213" x="1517.5" y="1272.0844">engine层（EngineCore服务端）</text><!--MD5=[d8e7a33e5eca91ff96fdde74fe060e16]
+cluster execute层--><rect fill="#FFFFFF" filter="url(#fgm7bxr7obhn8)" height="684.81" style="stroke:#888888;stroke-width:1.0;stroke-dasharray:7.0,7.0;" width="1036" x="1830" y="1250.0692"/><text fill="#000000" font-family="sans-serif" font-size="14" font-weight="bold" lengthAdjust="spacing" textLength="68" x="2314" y="1265.6044">execute层</text><!--MD5=[efaebb2aee2f5c2408a97719c796b82f]
+cluster scheduler层--><rect fill="#FFFFFF" filter="url(#fgm7bxr7obhn8)" height="415.73" style="stroke:#888888;stroke-width:1.0;stroke-dasharray:7.0,7.0;" width="182" x="1236" y="1473.7992"/><text fill="#000000" font-family="sans-serif" font-size="14" font-weight="bold" lengthAdjust="spacing" textLength="83" x="1285.5" y="1489.3344">scheduler层</text><!--MD5=[0f35eaac7fb38632407cf59b7bff6a29]
+cluster device工作进程--><rect fill="#FFFFFF" filter="url(#fgm7bxr7obhn8)" height="1749.59" style="stroke:#888888;stroke-width:1.0;stroke-dasharray:7.0,7.0;" width="2558" x="2914" y="1708.6692"/><text fill="#000000" font-family="sans-serif" font-size="14" font-weight="bold" lengthAdjust="spacing" textLength="101" x="4142.5" y="1724.2044">device工作进程</text><!--MD5=[2c5e141ed3117b79391c45bdabd6eb13]
+cluster worker层--><rect fill="#FFFFFF" filter="url(#fgm7bxr7obhn8)" height="538.89" style="stroke:#888888;stroke-width:1.0;stroke-dasharray:7.0,7.0;" width="664" x="2938" y="1751.6692"/><text fill="#000000" font-family="sans-serif" font-size="14" font-weight="bold" lengthAdjust="spacing" textLength="64" x="3238" y="1767.2044">worker层</text><!--MD5=[c6fb5de1de4b761cc6357d659fd0010a]
+cluster runner层--><rect fill="#FFFFFF" filter="url(#fgm7bxr7obhn8)" height="599.33" style="stroke:#888888;stroke-width:1.0;stroke-dasharray:7.0,7.0;" width="380" x="3626" y="2165.6492"/><text fill="#000000" font-family="sans-serif" font-size="14" font-weight="bold" lengthAdjust="spacing" textLength="61" x="3785.5" y="2181.1844">runner层</text><!--MD5=[6bf09a84be74e50caff6b80c29d83c2f]
+cluster graph_runner层--><rect fill="#FFFFFF" filter="url(#fgm7bxr7obhn8)" height="99" style="stroke:#888888;stroke-width:1.0;stroke-dasharray:7.0,7.0;" width="174" x="3793" y="2641.9792"/><text fill="#000000" font-family="sans-serif" font-size="14" font-weight="bold" lengthAdjust="spacing" textLength="109" x="3825.5" y="2657.5144">graph_runner层</text><!--MD5=[b75b7a5c854c9c2eb580589197d18fb0]
+cluster loader层--><rect fill="#FFFFFF" filter="url(#fgm7bxr7obhn8)" height="137.86" style="stroke:#888888;stroke-width:1.0;stroke-dasharray:7.0,7.0;" width="509" x="4939" y="2622.5492"/><text fill="#000000" font-family="sans-serif" font-size="14" font-weight="bold" lengthAdjust="spacing" textLength="59" x="5164" y="2638.0844">loader层</text><!--MD5=[d84c643a691717a797676700ddb04a2f]
+cluster model层--><rect fill="#FFFFFF" filter="url(#fgm7bxr7obhn8)" height="848.24" style="stroke:#888888;stroke-width:1.0;stroke-dasharray:7.0,7.0;" width="885" x="4030" y="2586.0192"/><text fill="#000000" font-family="sans-serif" font-size="14" font-weight="bold" lengthAdjust="spacing" textLength="59" x="4443" y="2601.5544">model层</text><!--MD5=[09e3c20c7a1b611b4725075f9bf57a1c]
+cluster 模型仓--><rect fill="#FFFFFF" filter="url(#fgm7bxr7obhn8)" height="768.28" style="stroke:#888888;stroke-width:1.0;stroke-dasharray:7.0,7.0;" width="452" x="4054" y="2641.9792"/><text fill="#000000" font-family="sans-serif" font-size="14" font-weight="bold" lengthAdjust="spacing" textLength="42" x="4259" y="2657.5144">模型仓</text><!--MD5=[1cb49de6979f442e868ae65286449b04]
+cluster 注意力后端--><rect fill="#FFFFFF" filter="url(#fgm7bxr7obhn8)" height="401.3" style="stroke:#888888;stroke-width:1.0;stroke-dasharray:7.0,7.0;" width="361" x="4530" y="2629.0192"/><text fill="#000000" font-family="sans-serif" font-size="14" font-weight="bold" lengthAdjust="spacing" textLength="70" x="4675.5" y="2644.5544">注意力后端</text><!--MD5=[d306fc71cc7bd4f9744f1d55354d906e]
+class LLM--><rect codeLine="18" fill="#FEFECE" filter="url(#fgm7bxr7obhn8)" height="125.7305" id="LLM" style="stroke:#A80036;stroke-width:1.5;" width="106" x="76" y="63.1992"/><ellipse cx="114.4" cy="79.1992" fill="#ADD1B2" rx="11" ry="11" style="stroke:#A80036;stroke-width:1.0;"/><path d="M116.8731,85.3423 Q116.2921,85.6411 115.6529,85.7905 Q115.0138,85.9399 114.3082,85.9399 Q111.8014,85.9399 110.4815,84.2881 Q109.1617,82.6362 109.1617,79.5151 Q109.1617,76.3857 110.4815,74.7339 Q111.8014,73.082 114.3082,73.082 Q115.0138,73.082 115.6612,73.2314 Q116.3087,73.3809 116.8731,73.6797 L116.8731,76.4023 Q116.2423,75.8213 115.6488,75.5515 Q115.0553,75.2817 114.4244,75.2817 Q113.0797,75.2817 112.3949,76.3484 Q111.7101,77.415 111.7101,79.5151 Q111.7101,81.6069 112.3949,82.6736 Q113.0797,83.7402 114.4244,83.7402 Q115.0553,83.7402 115.6488,83.4705 Q116.2423,83.2007 116.8731,82.6196 Z " fill="#000000"/><text fill="#000000" font-family="sans-serif" font-size="12" lengthAdjust="spacing" textLength="22" x="133.6" y="83.7344">LLM</text><line style="stroke:#A80036;stroke-width:1.5;" x1="77" x2="181" y1="95.1992" y2="95.1992"/><text fill="#000000" font-family="sans-serif" font-size="11" lengthAdjust="spacing" textLength="66" x="82" y="109.834">对外编程接口</text><line style="stroke:#A80036;stroke-width:1.5;" x1="77" x2="181" y1="116.1543" y2="116.1543"/><ellipse cx="87" cy="127.1543" fill="#84BE84" rx="3" ry="3" style="stroke:#038048;stroke-width:1.0;"/><text fill="#000000" font-family="sans-serif" font-size="11" lengthAdjust="spacing" textLength="80" x="96" y="130.7891">generate() 生成</text><ellipse cx="87" cy="140.1094" fill="#84BE84" rx="3" ry="3" style="stroke:#038048;stroke-width:1.0;"/><text fill="#000000" font-family="sans-serif" font-size="11" lengthAdjust="spacing" textLength="56" x="96" y="143.7441">chat() 对话</text><ellipse cx="87" cy="153.0645" fill="#84BE84" rx="3" ry="3" style="stroke:#038048;stroke-width:1.0;"/><text fill="#000000" font-family="sans-serif" font-size="11" lengthAdjust="spacing" textLength="73" x="96" y="156.6992">classify() 分类</text><ellipse cx="87" cy="166.0195" fill="#84BE84" rx="3" ry="3" style="stroke:#038048;stroke-width:1.0;"/><text fill="#000000" font-family="sans-serif" font-size="11" lengthAdjust="spacing" textLength="63" x="96" y="169.6543">score() 评分</text><ellipse cx="87" cy="178.9746" fill="#84BE84" rx="3" ry="3" style="stroke:#038048;stroke-width:1.0;"/><text fill="#000000" font-family="sans-serif" font-size="11" lengthAdjust="spacing" textLength="80" x="96" y="182.6094">embed() 向量化</text><!--MD5=[862bf7f3d6c3f123a89361e7aba3fa38]
+class LLMEngine--><rect codeLine="34" fill="#FEFECE" filter="url(#fgm7bxr7obhn8)" height="86.8652" id="LLMEngine" style="stroke:#A80036;stroke-width:1.5;" width="233" x="146.5" y="566.6092"/><ellipse cx="228.75" cy="582.6092" fill="#ADD1B2" rx="11" ry="11" style="stroke:#A80036;stroke-width:1.0;"/><path d="M231.2231,588.7523 Q230.6421,589.0511 230.0029,589.2005 Q229.3638,589.3499 228.6582,589.3499 Q226.1514,589.3499 224.8315,587.6981 Q223.5117,586.0462 223.5117,582.9251 Q223.5117,579.7957 224.8315,578.1439 Q226.1514,576.492 228.6582,576.492 Q229.3638,576.492 230.0112,576.6414 Q230.6587,576.7909 231.2231,577.0897 L231.2231,579.8123 Q230.5923,579.2313 229.9988,578.9615 Q229.4053,578.6917 228.7744,578.6917 Q227.4297,578.6917 226.7449,579.7584 Q226.0601,580.825 226.0601,582.9251 Q226.0601,585.0169 226.7449,586.0836 Q227.4297,587.1502 228.7744,587.1502 Q229.4053,587.1502 229.9988,586.8805 Q230.5923,586.6107 231.2231,586.0296 Z " fill="#000000"/><text fill="#000000" font-family="sans-serif" font-size="12" lengthAdjust="spacing" textLength="60" x="249.25" y="587.1444">LLMEngine</text><line style="stroke:#A80036;stroke-width:1.5;" x1="147.5" x2="378.5" y1="598.6092" y2="598.6092"/><text fill="#000000" font-family="sans-serif" font-size="11" lengthAdjust="spacing" textLength="146" x="152.5" y="613.244">引擎层（同步模式，V0架构）</text><line style="stroke:#A80036;stroke-width:1.5;" x1="147.5" x2="378.5" y1="619.5643" y2="619.5643"/><ellipse cx="157.5" cy="630.5643" fill="#84BE84" rx="3" ry="3" style="stroke:#038048;stroke-width:1.0;"/><text fill="#000000" font-family="sans-serif" font-size="11" lengthAdjust="spacing" textLength="207" x="166.5" y="634.1991">add_request() 提交推理请求（request）</text><ellipse cx="157.5" cy="643.5194" fill="#84BE84" rx="3" ry="3" style="stroke:#038048;stroke-width:1.0;"/><text fill="#000000" font-family="sans-serif" font-size="11" lengthAdjust="spacing" textLength="78" x="166.5" y="647.1541">step() 单步推理</text><!--MD5=[4d70d0d6d8873fa12facdf3642eff515]
+class AsyncLLMEngine--><rect codeLine="40" fill="#FEFECE" filter="url(#fgm7bxr7obhn8)" height="112.7754" id="AsyncLLMEngine" style="stroke:#A80036;stroke-width:1.5;" width="233" x="146.5" y="286.9292"/><ellipse cx="212.25" cy="302.9292" fill="#ADD1B2" rx="11" ry="11" style="stroke:#A80036;stroke-width:1.0;"/><path d="M214.7231,309.0723 Q214.1421,309.3711 213.5029,309.5205 Q212.8638,309.6699 212.1582,309.6699 Q209.6514,309.6699 208.3315,308.0181 Q207.0117,306.3662 207.0117,303.2451 Q207.0117,300.1157 208.3315,298.4639 Q209.6514,296.812 212.1582,296.812 Q212.8638,296.812 213.5112,296.9614 Q214.1587,297.1109 214.7231,297.4097 L214.7231,300.1323 Q214.0923,299.5513 213.4988,299.2815 Q212.9053,299.0117 212.2744,299.0117 Q210.9297,299.0117 210.2449,300.0784 Q209.5601,301.145 209.5601,303.2451 Q209.5601,305.3369 210.2449,306.4036 Q210.9297,307.4702 212.2744,307.4702 Q212.9053,307.4702 213.4988,307.2005 Q214.0923,306.9307 214.7231,306.3496 Z " fill="#000000"/><text fill="#000000" font-family="sans-serif" font-size="12" lengthAdjust="spacing" textLength="93" x="232.75" y="307.4644">AsyncLLMEngine</text><line style="stroke:#A80036;stroke-width:1.5;" x1="147.5" x2="378.5" y1="318.9292" y2="318.9292"/><text fill="#000000" font-family="sans-serif" font-size="11" lengthAdjust="spacing" textLength="146" x="152.5" y="333.564">引擎层（异步模式，V0架构）</text><text fill="#000000" font-family="sans-serif" font-size="11" lengthAdjust="spacing" textLength="79" x="152.5" y="346.5191">包装LLMEngine</text><line style="stroke:#A80036;stroke-width:1.5;" x1="147.5" x2="378.5" y1="352.8394" y2="352.8394"/><ellipse cx="157.5" cy="363.8394" fill="#84BE84" rx="3" ry="3" style="stroke:#038048;stroke-width:1.0;"/><text fill="#000000" font-family="sans-serif" font-size="11" lengthAdjust="spacing" textLength="207" x="166.5" y="367.4741">add_request() 提交推理请求（request）</text><ellipse cx="157.5" cy="376.7945" fill="#84BE84" rx="3" ry="3" style="stroke:#038048;stroke-width:1.0;"/><text fill="#000000" font-family="sans-serif" font-size="11" lengthAdjust="spacing" textLength="168" x="166.5" y="380.4292">run_engine_loop() 引擎处理循环</text><ellipse cx="157.5" cy="389.7495" fill="#84BE84" rx="3" ry="3" style="stroke:#038048;stroke-width:1.0;"/><text fill="#000000" font-family="sans-serif" font-size="11" lengthAdjust="spacing" textLength="115" x="166.5" y="393.3843">step_async() 单步推理</text><!--MD5=[239fe63b751f55cb99e57d7c1c8c7bf6]
+class AsyncLLM--><rect codeLine="67" fill="#FEFECE" filter="url(#fgm7bxr7obhn8)" height="138.6855" id="AsyncLLM" style="stroke:#A80036;stroke-width:1.5;" width="269" x="515.5" y="540.6992"/><ellipse cx="618.25" cy="556.6992" fill="#ADD1B2" rx="11" ry="11" style="stroke:#A80036;stroke-width:1.0;"/><path d="M620.7231,562.8423 Q620.1421,563.1411 619.5029,563.2905 Q618.8638,563.4399 618.1582,563.4399 Q615.6514,563.4399 614.3315,561.7881 Q613.0117,560.1362 613.0117,557.0151 Q613.0117,553.8857 614.3315,552.2339 Q615.6514,550.582 618.1582,550.582 Q618.8638,550.582 619.5112,550.7314 Q620.1587,550.8809 620.7231,551.1797 L620.7231,553.9023 Q620.0923,553.3213 619.4988,553.0515 Q618.9053,552.7817 618.2744,552.7817 Q616.9297,552.7817 616.2449,553.8484 Q615.5601,554.915 615.5601,557.0151 Q615.5601,559.1069 616.2449,560.1736 Q616.9297,561.2402 618.2744,561.2402 Q618.9053,561.2402 619.4988,560.9705 Q620.0923,560.7007 620.7231,560.1196 Z " fill="#000000"/><text fill="#000000" font-family="sans-serif" font-size="12" lengthAdjust="spacing" textLength="55" x="638.75" y="561.2344">AsyncLLM</text><line style="stroke:#A80036;stroke-width:1.5;" x1="516.5" x2="783.5" y1="572.6992" y2="572.6992"/><text fill="#000000" font-family="sans-serif" font-size="11" lengthAdjust="spacing" textLength="153" x="521.5" y="587.334">异步serving服务端（V1架构）</text><text fill="#000000" font-family="sans-serif" font-size="11" lengthAdjust="spacing" textLength="216" x="521.5" y="600.2891">AsyncLLM/EngineCore分别作为前台/后台</text><text fill="#000000" font-family="sans-serif" font-size="11" lengthAdjust="spacing" textLength="159" x="521.5" y="613.2441">实现了serving/engine原生异步</text><line style="stroke:#A80036;stroke-width:1.5;" x1="516.5" x2="783.5" y1="619.5645" y2="619.5645"/><ellipse cx="526.5" cy="630.5645" fill="#84BE84" rx="3" ry="3" style="stroke:#038048;stroke-width:1.0;"/><text fill="#000000" font-family="sans-serif" font-size="11" lengthAdjust="spacing" textLength="207" x="535.5" y="634.1992">add_request() 提交推理请求（request）</text><ellipse cx="526.5" cy="643.5195" fill="#84BE84" rx="3" ry="3" style="stroke:#038048;stroke-width:1.0;"/><text fill="#000000" font-family="sans-serif" font-size="11" lengthAdjust="spacing" textLength="80" x="535.5" y="647.1543">generate() 推理</text><ellipse cx="526.5" cy="656.4746" fill="#84BE84" rx="3" ry="3" style="stroke:#038048;stroke-width:1.0;"/><text fill="#000000" font-family="sans-serif" font-size="11" lengthAdjust="spacing" textLength="153" x="535.5" y="660.1094">abort_request() 终止推理请求</text><ellipse cx="526.5" cy="669.4297" fill="#84BE84" rx="3" ry="3" style="stroke:#038048;stroke-width:1.0;"/><text fill="#000000" font-family="sans-serif" font-size="11" lengthAdjust="spacing" textLength="243" x="535.5" y="673.0645">output_handler() 处理返回的结果（response）</text><!--MD5=[df152c2476dc0702efc46fc22338464c]
+class Processor--><rect codeLine="133" fill="#FEFECE" filter="url(#fgm7bxr7obhn8)" height="73.9102" id="Processor" style="stroke:#A80036;stroke-width:1.5;" width="117" x="483.5" y="796.9092"/><ellipse cx="511.55" cy="812.9092" fill="#ADD1B2" rx="11" ry="11" style="stroke:#A80036;stroke-width:1.0;"/><path d="M514.0231,819.0523 Q513.4421,819.3511 512.8029,819.5005 Q512.1638,819.6499 511.4582,819.6499 Q508.9514,819.6499 507.6315,817.9981 Q506.3117,816.3462 506.3117,813.2251 Q506.3117,810.0957 507.6315,808.4439 Q508.9514,806.792 511.4582,806.792 Q512.1638,806.792 512.8112,806.9414 Q513.4587,807.0909 514.0231,807.3897 L514.0231,810.1123 Q513.3923,809.5313 512.7988,809.2615 Q512.2053,808.9917 511.5744,808.9917 Q510.2297,808.9917 509.5449,810.0584 Q508.8601,811.125 508.8601,813.2251 Q508.8601,815.3169 509.5449,816.3836 Q510.2297,817.4502 511.5744,817.4502 Q512.2053,817.4502 512.7988,817.1805 Q513.3923,816.9107 514.0231,816.3296 Z " fill="#000000"/><text fill="#000000" font-family="sans-serif" font-size="12" lengthAdjust="spacing" textLength="56" x="528.45" y="817.4444">Processor</text><line style="stroke:#A80036;stroke-width:1.5;" x1="484.5" x2="599.5" y1="828.9092" y2="828.9092"/><text fill="#000000" font-family="sans-serif" font-size="11" lengthAdjust="spacing" textLength="55" x="489.5" y="843.544">请求处理器</text><line style="stroke:#A80036;stroke-width:1.5;" x1="484.5" x2="599.5" y1="849.8643" y2="849.8643"/><ellipse cx="494.5" cy="860.8643" fill="#84BE84" rx="3" ry="3" style="stroke:#038048;stroke-width:1.0;"/><text fill="#000000" font-family="sans-serif" font-size="11" lengthAdjust="spacing" textLength="91" x="503.5" y="864.4991">process_inputs()</text><!--MD5=[0d4adf2c5cb0e9c3074cd43e7ab531d9]
+class OutputProcessor--><rect codeLine="138" fill="#FEFECE" filter="url(#fgm7bxr7obhn8)" height="73.9102" id="OutputProcessor" style="stroke:#A80036;stroke-width:1.5;" width="127" x="635.5" y="796.9092"/><ellipse cx="650.5" cy="812.9092" fill="#ADD1B2" rx="11" ry="11" style="stroke:#A80036;stroke-width:1.0;"/><path d="M652.9731,819.0523 Q652.3921,819.3511 651.7529,819.5005 Q651.1138,819.6499 650.4082,819.6499 Q647.9014,819.6499 646.5815,817.9981 Q645.2617,816.3462 645.2617,813.2251 Q645.2617,810.0957 646.5815,808.4439 Q647.9014,806.792 650.4082,806.792 Q651.1138,806.792 651.7612,806.9414 Q652.4087,807.0909 652.9731,807.3897 L652.9731,810.1123 Q652.3423,809.5313 651.7488,809.2615 Q651.1553,808.9917 650.5244,808.9917 Q649.1797,808.9917 648.4949,810.0584 Q647.8101,811.125 647.8101,813.2251 Q647.8101,815.3169 648.4949,816.3836 Q649.1797,817.4502 650.5244,817.4502 Q651.1553,817.4502 651.7488,817.1805 Q652.3423,816.9107 652.9731,816.3296 Z " fill="#000000"/><text fill="#000000" font-family="sans-serif" font-size="12" lengthAdjust="spacing" textLength="95" x="664.5" y="817.4444">OutputProcessor</text><line style="stroke:#A80036;stroke-width:1.5;" x1="636.5" x2="761.5" y1="828.9092" y2="828.9092"/><text fill="#000000" font-family="sans-serif" font-size="11" lengthAdjust="spacing" textLength="55" x="641.5" y="843.544">输出处理器</text><line style="stroke:#A80036;stroke-width:1.5;" x1="636.5" x2="761.5" y1="849.8643" y2="849.8643"/><ellipse cx="646.5" cy="860.8643" fill="#84BE84" rx="3" ry="3" style="stroke:#038048;stroke-width:1.0;"/><text fill="#000000" font-family="sans-serif" font-size="11" lengthAdjust="spacing" textLength="99" x="655.5" y="864.4991">process_outputs()</text><!--MD5=[3d5ccfd9136470f394bce803d884f1c6]
+class EngineCoreClient--><rect codeLine="85" fill="#FEFECE" filter="url(#fgm7bxr7obhn8)" height="112.7754" id="EngineCoreClient" style="stroke:#A80036;stroke-width:1.5;" width="326" x="798" y="777.4792"/><ellipse cx="908.25" cy="793.4792" fill="#A9DCDF" rx="11" ry="11" style="stroke:#A80036;stroke-width:1.0;"/><path d="M908.1133,788.8274 L906.9595,793.8991 L909.2754,793.8991 Z M906.6191,786.5862 L909.6157,786.5862 L912.9609,798.9792 L910.5122,798.9792 L909.7485,795.9162 L906.4697,795.9162 L905.7227,798.9792 L903.2739,798.9792 Z " fill="#000000"/><text fill="#000000" font-family="sans-serif" font-size="12" font-style="italic" lengthAdjust="spacing" textLength="97" x="928.75" y="798.0144">EngineCoreClient</text><line style="stroke:#A80036;stroke-width:1.5;" x1="799" x2="1123" y1="809.4792" y2="809.4792"/><text fill="#000000" font-family="sans-serif" font-size="11" lengthAdjust="spacing" textLength="249" x="804" y="824.114">通信客户端（抽象类），访问推理后端EngineCore</text><line style="stroke:#A80036;stroke-width:1.5;" x1="799" x2="1123" y1="830.4343" y2="830.4343"/><ellipse cx="809" cy="841.4343" fill="#84BE84" rx="3" ry="3" style="stroke:#038048;stroke-width:1.0;"/><text fill="#000000" font-family="sans-serif" font-size="11" lengthAdjust="spacing" textLength="300" x="818" y="845.0691">make_client() 工厂方法（Inproc/SyncMPC/AsyncMPC...）</text><ellipse cx="809" cy="854.3894" fill="#84BE84" rx="3" ry="3" style="stroke:#038048;stroke-width:1.0;"/><text fill="#000000" font-family="sans-serif" font-size="11" lengthAdjust="spacing" textLength="81" x="818" y="858.0241">send_request()</text><ellipse cx="809" cy="867.3445" fill="#84BE84" rx="3" ry="3" style="stroke:#038048;stroke-width:1.0;"/><text fill="#000000" font-family="sans-serif" font-size="11" lengthAdjust="spacing" textLength="67" x="818" y="870.9792">get_output()</text><ellipse cx="809" cy="880.2995" fill="#84BE84" rx="3" ry="3" style="stroke:#038048;stroke-width:1.0;"/><text fill="#000000" font-family="sans-serif" font-size="11" lengthAdjust="spacing" textLength="61" x="818" y="883.9343">shutdown()</text><!--MD5=[72e0f1a85fe265c664128157a84777d9]
+class InprocClient--><rect codeLine="94" fill="#FEFECE" filter="url(#fgm7bxr7obhn8)" height="73.9102" id="InprocClient" style="stroke:#A80036;stroke-width:1.5;" width="122" x="814" y="951.2492"/><ellipse cx="838.9" cy="967.2492" fill="#ADD1B2" rx="11" ry="11" style="stroke:#A80036;stroke-width:1.0;"/><path d="M841.3731,973.3923 Q840.7921,973.6911 840.1529,973.8405 Q839.5138,973.9899 838.8082,973.9899 Q836.3014,973.9899 834.9815,972.3381 Q833.6617,970.6862 833.6617,967.5651 Q833.6617,964.4357 834.9815,962.7839 Q836.3014,961.132 838.8082,961.132 Q839.5138,961.132 840.1612,961.2814 Q840.8087,961.4309 841.3731,961.7297 L841.3731,964.4523 Q840.7423,963.8713 840.1488,963.6015 Q839.5553,963.3317 838.9244,963.3317 Q837.5797,963.3317 836.8949,964.3984 Q836.2101,965.465 836.2101,967.5651 Q836.2101,969.6569 836.8949,970.7236 Q837.5797,971.7902 838.9244,971.7902 Q839.5553,971.7902 840.1488,971.5205 Q840.7423,971.2507 841.3731,970.6696 Z " fill="#000000"/><text fill="#000000" font-family="sans-serif" font-size="12" lengthAdjust="spacing" textLength="68" x="855.1" y="971.7844">InprocClient</text><line style="stroke:#A80036;stroke-width:1.5;" x1="815" x2="935" y1="983.2492" y2="983.2492"/><text fill="#000000" font-family="sans-serif" font-size="11" lengthAdjust="spacing" textLength="110" x="820" y="997.884">同进程客户端（子类）</text><text fill="#000000" font-family="sans-serif" font-size="11" lengthAdjust="spacing" textLength="33" x="820" y="1010.8391">TODO</text><line style="stroke:#A80036;stroke-width:1.5;" x1="815" x2="935" y1="1017.1594" y2="1017.1594"/><!--MD5=[ccaac45fc87d9f05b3aec2ab30755e0b]
+class MPClient--><rect codeLine="99" fill="#FEFECE" filter="url(#fgm7bxr7obhn8)" height="73.9102" id="MPClient" style="stroke:#A80036;stroke-width:1.5;" width="122" x="971" y="951.2492"/><ellipse cx="1004.45" cy="967.2492" fill="#ADD1B2" rx="11" ry="11" style="stroke:#A80036;stroke-width:1.0;"/><path d="M1006.9231,973.3923 Q1006.3421,973.6911 1005.7029,973.8405 Q1005.0638,973.9899 1004.3582,973.9899 Q1001.8514,973.9899 1000.5315,972.3381 Q999.2117,970.6862 999.2117,967.5651 Q999.2117,964.4357 1000.5315,962.7839 Q1001.8514,961.132 1004.3582,961.132 Q1005.0638,961.132 1005.7112,961.2814 Q1006.3587,961.4309 1006.9231,961.7297 L1006.9231,964.4523 Q1006.2923,963.8713 1005.6988,963.6015 Q1005.1053,963.3317 1004.4744,963.3317 Q1003.1297,963.3317 1002.4449,964.3984 Q1001.7601,965.465 1001.7601,967.5651 Q1001.7601,969.6569 1002.4449,970.7236 Q1003.1297,971.7902 1004.4744,971.7902 Q1005.1053,971.7902 1005.6988,971.5205 Q1006.2923,971.2507 1006.9231,970.6696 Z " fill="#000000"/><text fill="#000000" font-family="sans-serif" font-size="12" lengthAdjust="spacing" textLength="49" x="1022.55" y="971.7844">MPClient</text><line style="stroke:#A80036;stroke-width:1.5;" x1="972" x2="1092" y1="983.2492" y2="983.2492"/><text fill="#000000" font-family="sans-serif" font-size="11" lengthAdjust="spacing" textLength="110" x="977" y="997.884">多进程客户端（子类）</text><text fill="#000000" font-family="sans-serif" font-size="11" lengthAdjust="spacing" textLength="33" x="977" y="1010.8391">TODO</text><line style="stroke:#A80036;stroke-width:1.5;" x1="972" x2="1092" y1="1017.1594" y2="1017.1594"/><!--MD5=[7b674929ec97121191c1d16fd55f417e]
+class SyncMPClient--><rect codeLine="104" fill="#FEFECE" filter="url(#fgm7bxr7obhn8)" height="73.9102" id="SyncMPClient" style="stroke:#A80036;stroke-width:1.5;" width="144" x="799" y="1086.1592"/><ellipse cx="831.1" cy="1102.1592" fill="#ADD1B2" rx="11" ry="11" style="stroke:#A80036;stroke-width:1.0;"/><path d="M833.5731,1108.3023 Q832.9921,1108.6011 832.3529,1108.7505 Q831.7138,1108.8999 831.0082,1108.8999 Q828.5014,1108.8999 827.1815,1107.2481 Q825.8617,1105.5962 825.8617,1102.4751 Q825.8617,1099.3457 827.1815,1097.6939 Q828.5014,1096.042 831.0082,1096.042 Q831.7138,1096.042 832.3612,1096.1914 Q833.0087,1096.3409 833.5731,1096.6397 L833.5731,1099.3623 Q832.9423,1098.7813 832.3488,1098.5115 Q831.7553,1098.2417 831.1244,1098.2417 Q829.7797,1098.2417 829.0949,1099.3084 Q828.4101,1100.375 828.4101,1102.4751 Q828.4101,1104.5669 829.0949,1105.6336 Q829.7797,1106.7002 831.1244,1106.7002 Q831.7553,1106.7002 832.3488,1106.4305 Q832.9423,1106.1607 833.5731,1105.5796 Z " fill="#000000"/><text fill="#000000" font-family="sans-serif" font-size="12" lengthAdjust="spacing" textLength="74" x="848.9" y="1106.6944">SyncMPClient</text><line style="stroke:#A80036;stroke-width:1.5;" x1="800" x2="942" y1="1118.1592" y2="1118.1592"/><text fill="#000000" font-family="sans-serif" font-size="11" lengthAdjust="spacing" textLength="132" x="805" y="1132.794">同步多进程客户端（子类）</text><text fill="#000000" font-family="sans-serif" font-size="11" lengthAdjust="spacing" textLength="33" x="805" y="1145.7491">TODO</text><line style="stroke:#A80036;stroke-width:1.5;" x1="800" x2="942" y1="1152.0694" y2="1152.0694"/><!--MD5=[dcc71b92a7aa59b16a151db6fcafb83c]
+class AsyncMPClient--><rect codeLine="109" fill="#FEFECE" filter="url(#fgm7bxr7obhn8)" height="73.9102" id="AsyncMPClient" style="stroke:#A80036;stroke-width:1.5;" width="144" x="978" y="1086.1592"/><ellipse cx="1006.5" cy="1102.1592" fill="#ADD1B2" rx="11" ry="11" style="stroke:#A80036;stroke-width:1.0;"/><path d="M1008.9731,1108.3023 Q1008.3921,1108.6011 1007.7529,1108.7505 Q1007.1138,1108.8999 1006.4082,1108.8999 Q1003.9014,1108.8999 1002.5815,1107.2481 Q1001.2617,1105.5962 1001.2617,1102.4751 Q1001.2617,1099.3457 1002.5815,1097.6939 Q1003.9014,1096.042 1006.4082,1096.042 Q1007.1138,1096.042 1007.7612,1096.1914 Q1008.4087,1096.3409 1008.9731,1096.6397 L1008.9731,1099.3623 Q1008.3423,1098.7813 1007.7488,1098.5115 Q1007.1553,1098.2417 1006.5244,1098.2417 Q1005.1797,1098.2417 1004.4949,1099.3084 Q1003.8101,1100.375 1003.8101,1102.4751 Q1003.8101,1104.5669 1004.4949,1105.6336 Q1005.1797,1106.7002 1006.5244,1106.7002 Q1007.1553,1106.7002 1007.7488,1106.4305 Q1008.3423,1106.1607 1008.9731,1105.5796 Z " fill="#000000"/><text fill="#000000" font-family="sans-serif" font-size="12" lengthAdjust="spacing" textLength="82" x="1023.5" y="1106.6944">AsyncMPClient</text><line style="stroke:#A80036;stroke-width:1.5;" x1="979" x2="1121" y1="1118.1592" y2="1118.1592"/><text fill="#000000" font-family="sans-serif" font-size="11" lengthAdjust="spacing" textLength="132" x="984" y="1132.794">异步多进程客户端（子类）</text><text fill="#000000" font-family="sans-serif" font-size="11" lengthAdjust="spacing" textLength="33" x="984" y="1145.7491">TODO</text><line style="stroke:#A80036;stroke-width:1.5;" x1="979" x2="1121" y1="1152.0694" y2="1152.0694"/><!--MD5=[72609fb1a575c24f840c6ccd802ab0fb]
+class DPAsyncMPClient--><rect codeLine="114" fill="#FEFECE" filter="url(#fgm7bxr7obhn8)" height="73.9102" id="DPAsyncMPClient" style="stroke:#A80036;stroke-width:1.5;" width="145" x="798.5" y="1310.9792"/><ellipse cx="820.25" cy="1326.9792" fill="#ADD1B2" rx="11" ry="11" style="stroke:#A80036;stroke-width:1.0;"/><path d="M822.7231,1333.1223 Q822.1421,1333.4211 821.5029,1333.5705 Q820.8638,1333.7199 820.1582,1333.7199 Q817.6514,1333.7199 816.3315,1332.0681 Q815.0117,1330.4162 815.0117,1327.2951 Q815.0117,1324.1657 816.3315,1322.5139 Q817.6514,1320.862 820.1582,1320.862 Q820.8638,1320.862 821.5112,1321.0114 Q822.1587,1321.1609 822.7231,1321.4597 L822.7231,1324.1823 Q822.0923,1323.6013 821.4988,1323.3315 Q820.9053,1323.0617 820.2744,1323.0617 Q818.9297,1323.0617 818.2449,1324.1284 Q817.5601,1325.195 817.5601,1327.2951 Q817.5601,1329.3869 818.2449,1330.4536 Q818.9297,1331.5202 820.2744,1331.5202 Q820.9053,1331.5202 821.4988,1331.2505 Q822.0923,1330.9807 822.7231,1330.3996 Z " fill="#000000"/><text fill="#000000" font-family="sans-serif" font-size="12" lengthAdjust="spacing" textLength="98" x="835.75" y="1331.5144">DPAsyncMPClient</text><line style="stroke:#A80036;stroke-width:1.5;" x1="799.5" x2="942.5" y1="1342.9792" y2="1342.9792"/><text fill="#000000" font-family="sans-serif" font-size="11" lengthAdjust="spacing" textLength="33" x="804.5" y="1357.614">TODO</text><line style="stroke:#A80036;stroke-width:1.5;" x1="799.5" x2="942.5" y1="1363.9343" y2="1363.9343"/><text fill="#000000" font-family="sans-serif" font-size="11" lengthAdjust="spacing" textLength="133" x="804.5" y="1378.5691">DP异步客户端(外部LB子类)</text><!--MD5=[49785453a4afe1a524bffd3402c5e219]
+class DPLBAsyncMPClient--><rect codeLine="119" fill="#FEFECE" filter="url(#fgm7bxr7obhn8)" height="73.9102" id="DPLBAsyncMPClient" style="stroke:#A80036;stroke-width:1.5;" width="145" x="978.5" y="1310.9792"/><ellipse cx="994.4" cy="1326.9792" fill="#ADD1B2" rx="11" ry="11" style="stroke:#A80036;stroke-width:1.0;"/><path d="M996.8731,1333.1223 Q996.2921,1333.4211 995.6529,1333.5705 Q995.0138,1333.7199 994.3082,1333.7199 Q991.8014,1333.7199 990.4815,1332.0681 Q989.1617,1330.4162 989.1617,1327.2951 Q989.1617,1324.1657 990.4815,1322.5139 Q991.8014,1320.862 994.3082,1320.862 Q995.0138,1320.862 995.6612,1321.0114 Q996.3087,1321.1609 996.8731,1321.4597 L996.8731,1324.1823 Q996.2423,1323.6013 995.6488,1323.3315 Q995.0553,1323.0617 994.4244,1323.0617 Q993.0797,1323.0617 992.3949,1324.1284 Q991.7101,1325.195 991.7101,1327.2951 Q991.7101,1329.3869 992.3949,1330.4536 Q993.0797,1331.5202 994.4244,1331.5202 Q995.0553,1331.5202 995.6488,1331.2505 Q996.2423,1330.9807 996.8731,1330.3996 Z " fill="#000000"/><text fill="#000000" font-family="sans-serif" font-size="12" lengthAdjust="spacing" textLength="111" x="1008.6" y="1331.5144">DPLBAsyncMPClient</text><line style="stroke:#A80036;stroke-width:1.5;" x1="979.5" x2="1122.5" y1="1342.9792" y2="1342.9792"/><text fill="#000000" font-family="sans-serif" font-size="11" lengthAdjust="spacing" textLength="33" x="984.5" y="1357.614">TODO</text><line style="stroke:#A80036;stroke-width:1.5;" x1="979.5" x2="1122.5" y1="1363.9343" y2="1363.9343"/><text fill="#000000" font-family="sans-serif" font-size="11" lengthAdjust="spacing" textLength="133" x="984.5" y="1378.5691">DP异步客户端(内部LB子类)</text><!--MD5=[57beb570d745ad282b82fa5eed049e61]
+class DPCoordinator--><rect codeLine="124" fill="#FEFECE" filter="url(#fgm7bxr7obhn8)" height="99.8203" id="DPCoordinator" style="stroke:#A80036;stroke-width:1.5;" width="116" x="1004" y="1495.8492"/><ellipse cx="1019" cy="1511.8492" fill="#ADD1B2" rx="11" ry="11" style="stroke:#A80036;stroke-width:1.0;"/><path d="M1021.4731,1517.9923 Q1020.8921,1518.2911 1020.2529,1518.4405 Q1019.6138,1518.5899 1018.9082,1518.5899 Q1016.4014,1518.5899 1015.0815,1516.9381 Q1013.7617,1515.2862 1013.7617,1512.1651 Q1013.7617,1509.0357 1015.0815,1507.3839 Q1016.4014,1505.732 1018.9082,1505.732 Q1019.6138,1505.732 1020.2612,1505.8814 Q1020.9087,1506.0309 1021.4731,1506.3297 L1021.4731,1509.0523 Q1020.8423,1508.4713 1020.2488,1508.2015 Q1019.6553,1507.9317 1019.0244,1507.9317 Q1017.6797,1507.9317 1016.9949,1508.9984 Q1016.3101,1510.065 1016.3101,1512.1651 Q1016.3101,1514.2569 1016.9949,1515.3236 Q1017.6797,1516.3902 1019.0244,1516.3902 Q1019.6553,1516.3902 1020.2488,1516.1205 Q1020.8423,1515.8507 1021.4731,1515.2696 Z " fill="#000000"/><text fill="#000000" font-family="sans-serif" font-size="12" lengthAdjust="spacing" textLength="84" x="1033" y="1516.3844">DPCoordinator</text><line style="stroke:#A80036;stroke-width:1.5;" x1="1005" x2="1119" y1="1527.8492" y2="1527.8492"/><text fill="#000000" font-family="sans-serif" font-size="11" lengthAdjust="spacing" textLength="69" x="1010" y="1542.484">DP协调器进程</text><text fill="#000000" font-family="sans-serif" font-size="11" lengthAdjust="spacing" textLength="66" x="1010" y="1555.4391">收集负载统计</text><text fill="#000000" font-family="sans-serif" font-size="11" lengthAdjust="spacing" textLength="66" x="1010" y="1568.3941">广播同步信号</text><text fill="#000000" font-family="sans-serif" font-size="11" lengthAdjust="spacing" textLength="33" x="1010" y="1581.3492">TODO</text><line style="stroke:#A80036;stroke-width:1.5;" x1="1005" x2="1119" y1="1587.6695" y2="1587.6695"/><!--MD5=[a4b67062eb83cdf6e9b10349c15f994c]
+class EngineCore--><rect codeLine="159" fill="#FEFECE" filter="url(#fgm7bxr7obhn8)" height="112.7754" id="EngineCore" style="stroke:#A80036;stroke-width:1.5;" width="332" x="1458" y="1291.5492"/><ellipse cx="1587.25" cy="1307.5492" fill="#ADD1B2" rx="11" ry="11" style="stroke:#A80036;stroke-width:1.0;"/><path d="M1589.7231,1313.6923 Q1589.1421,1313.9911 1588.5029,1314.1405 Q1587.8638,1314.2899 1587.1582,1314.2899 Q1584.6514,1314.2899 1583.3315,1312.6381 Q1582.0117,1310.9862 1582.0117,1307.8651 Q1582.0117,1304.7357 1583.3315,1303.0839 Q1584.6514,1301.432 1587.1582,1301.432 Q1587.8638,1301.432 1588.5112,1301.5814 Q1589.1587,1301.7309 1589.7231,1302.0297 L1589.7231,1304.7523 Q1589.0923,1304.1713 1588.4988,1303.9015 Q1587.9053,1303.6317 1587.2744,1303.6317 Q1585.9297,1303.6317 1585.2449,1304.6984 Q1584.5601,1305.765 1584.5601,1307.8651 Q1584.5601,1309.9569 1585.2449,1311.0236 Q1585.9297,1312.0902 1587.2744,1312.0902 Q1587.9053,1312.0902 1588.4988,1311.8205 Q1589.0923,1311.5507 1589.7231,1310.9696 Z " fill="#000000"/><text fill="#000000" font-family="sans-serif" font-size="12" lengthAdjust="spacing" textLength="65" x="1607.75" y="1312.0844">EngineCore</text><line style="stroke:#A80036;stroke-width:1.5;" x1="1459" x2="1789" y1="1323.5492" y2="1323.5492"/><text fill="#000000" font-family="sans-serif" font-size="11" lengthAdjust="spacing" textLength="88" x="1464" y="1338.184">推理引擎（基类）</text><text fill="#000000" font-family="sans-serif" font-size="11" lengthAdjust="spacing" textLength="139" x="1464" y="1351.1391">接收serving组装的推理请求</text><line style="stroke:#A80036;stroke-width:1.5;" x1="1459" x2="1789" y1="1357.4594" y2="1357.4594"/><ellipse cx="1469" cy="1368.4594" fill="#84BE84" rx="3" ry="3" style="stroke:#038048;stroke-width:1.0;"/><text fill="#000000" font-family="sans-serif" font-size="11" lengthAdjust="spacing" textLength="246" x="1478" y="1372.0941">run_engine_core() 拉起后台进程（ZMQ/多DP）</text><ellipse cx="1469" cy="1381.4145" fill="#84BE84" rx="3" ry="3" style="stroke:#038048;stroke-width:1.0;"/><text fill="#000000" font-family="sans-serif" font-size="11" lengthAdjust="spacing" textLength="75" x="1478" y="1385.0492">add_request()</text><ellipse cx="1469" cy="1394.3695" fill="#84BE84" rx="3" ry="3" style="stroke:#038048;stroke-width:1.0;"/><text fill="#000000" font-family="sans-serif" font-size="11" lengthAdjust="spacing" textLength="306" x="1478" y="1398.0043">step() 推理后端单步推理（schedule=&gt;execute=&gt;output）</text><!--MD5=[07cf4b57a9c2db217a22955204100363]
+class EngineCoreProc--><rect codeLine="167" fill="#FEFECE" filter="url(#fgm7bxr7obhn8)" height="99.8203" id="EngineCoreProc" style="stroke:#A80036;stroke-width:1.5;" width="220" x="1514" y="1495.8492"/><ellipse cx="1574.75" cy="1511.8492" fill="#ADD1B2" rx="11" ry="11" style="stroke:#A80036;stroke-width:1.0;"/><path d="M1577.2231,1517.9923 Q1576.6421,1518.2911 1576.0029,1518.4405 Q1575.3638,1518.5899 1574.6582,1518.5899 Q1572.1514,1518.5899 1570.8315,1516.9381 Q1569.5117,1515.2862 1569.5117,1512.1651 Q1569.5117,1509.0357 1570.8315,1507.3839 Q1572.1514,1505.732 1574.6582,1505.732 Q1575.3638,1505.732 1576.0112,1505.8814 Q1576.6587,1506.0309 1577.2231,1506.3297 L1577.2231,1509.0523 Q1576.5923,1508.4713 1575.9988,1508.2015 Q1575.4053,1507.9317 1574.7744,1507.9317 Q1573.4297,1507.9317 1572.7449,1508.9984 Q1572.0601,1510.065 1572.0601,1512.1651 Q1572.0601,1514.2569 1572.7449,1515.3236 Q1573.4297,1516.3902 1574.7744,1516.3902 Q1575.4053,1516.3902 1575.9988,1516.1205 Q1576.5923,1515.8507 1577.2231,1515.2696 Z " fill="#000000"/><text fill="#000000" font-family="sans-serif" font-size="12" lengthAdjust="spacing" textLength="90" x="1595.25" y="1516.3844">EngineCoreProc</text><line style="stroke:#A80036;stroke-width:1.5;" x1="1515" x2="1733" y1="1527.8492" y2="1527.8492"/><text fill="#000000" font-family="sans-serif" font-size="11" lengthAdjust="spacing" textLength="135" x="1534" y="1542.484">ZMQ推理后端进程（子类）</text><ellipse cx="1525" cy="1551.8043" fill="none" rx="3" ry="3" style="stroke:#038048;stroke-width:1.0;"/><text fill="#000000" font-family="sans-serif" font-size="11" lengthAdjust="spacing" textLength="177" x="1534" y="1555.4391">input_queue 请求队列（request）</text><ellipse cx="1525" cy="1564.7594" fill="none" rx="3" ry="3" style="stroke:#038048;stroke-width:1.0;"/><text fill="#000000" font-family="sans-serif" font-size="11" lengthAdjust="spacing" textLength="194" x="1534" y="1568.3941">output_queue 结果队列（response）</text><line style="stroke:#A80036;stroke-width:1.5;" x1="1515" x2="1733" y1="1574.7145" y2="1574.7145"/><ellipse cx="1525" cy="1585.7145" fill="#84BE84" rx="3" ry="3" style="stroke:#038048;stroke-width:1.0;"/><text fill="#000000" font-family="sans-serif" font-size="11" lengthAdjust="spacing" textLength="191" x="1534" y="1589.3492">run_busy_loop() 接受和处理推理请求</text><!--MD5=[c45e22d4f162b396819e4be22cf74b6e]
+class DPEngineCoreProc--><rect codeLine="174" fill="#FEFECE" filter="url(#fgm7bxr7obhn8)" height="73.9102" id="DPEngineCoreProc" style="stroke:#A80036;stroke-width:1.5;" width="217" x="1515.5" y="1806.0992"/><ellipse cx="1566.75" cy="1822.0992" fill="#ADD1B2" rx="11" ry="11" style="stroke:#A80036;stroke-width:1.0;"/><path d="M1569.2231,1828.2423 Q1568.6421,1828.5411 1568.0029,1828.6905 Q1567.3638,1828.8399 1566.6582,1828.8399 Q1564.1514,1828.8399 1562.8315,1827.1881 Q1561.5117,1825.5362 1561.5117,1822.4151 Q1561.5117,1819.2857 1562.8315,1817.6339 Q1564.1514,1815.982 1566.6582,1815.982 Q1567.3638,1815.982 1568.0112,1816.1314 Q1568.6587,1816.2809 1569.2231,1816.5797 L1569.2231,1819.3023 Q1568.5923,1818.7213 1567.9988,1818.4515 Q1567.4053,1818.1817 1566.7744,1818.1817 Q1565.4297,1818.1817 1564.7449,1819.2484 Q1564.0601,1820.315 1564.0601,1822.4151 Q1564.0601,1824.5069 1564.7449,1825.5736 Q1565.4297,1826.6402 1566.7744,1826.6402 Q1567.4053,1826.6402 1567.9988,1826.3705 Q1568.5923,1826.1007 1569.2231,1825.5196 Z " fill="#000000"/><text fill="#000000" font-family="sans-serif" font-size="12" lengthAdjust="spacing" textLength="106" x="1587.25" y="1826.6344">DPEngineCoreProc</text><line style="stroke:#A80036;stroke-width:1.5;" x1="1516.5" x2="1731.5" y1="1838.0992" y2="1838.0992"/><text fill="#000000" font-family="sans-serif" font-size="11" lengthAdjust="spacing" textLength="135" x="1521.5" y="1852.734">多DP推理后端进程（子类）</text><line style="stroke:#A80036;stroke-width:1.5;" x1="1516.5" x2="1731.5" y1="1859.0543" y2="1859.0543"/><ellipse cx="1526.5" cy="1870.0543" fill="#84BE84" rx="3" ry="3" style="stroke:#038048;stroke-width:1.0;"/><text fill="#000000" font-family="sans-serif" font-size="11" lengthAdjust="spacing" textLength="191" x="1535.5" y="1873.6891">run_busy_loop() 接受和处理推理请求</text><!--MD5=[4aabb98cb5f2bfc672b57f20a05b9b64]
+class ExecutorBase--><rect codeLine="188" fill="#FEFECE" filter="url(#fgm7bxr7obhn8)" height="125.7305" id="ExecutorBase" style="stroke:#A80036;stroke-width:1.5;" width="235" x="2122.5" y="1285.0692"/><ellipse cx="2197.25" cy="1301.0692" fill="#A9DCDF" rx="11" ry="11" style="stroke:#A80036;stroke-width:1.0;"/><path d="M2197.1133,1296.4174 L2195.9595,1301.4891 L2198.2754,1301.4891 Z M2195.6191,1294.1762 L2198.6157,1294.1762 L2201.9609,1306.5692 L2199.5122,1306.5692 L2198.7485,1303.5062 L2195.4697,1303.5062 L2194.7227,1306.5692 L2192.2739,1306.5692 Z " fill="#000000"/><text fill="#000000" font-family="sans-serif" font-size="12" font-style="italic" lengthAdjust="spacing" textLength="77" x="2217.75" y="1305.6044">ExecutorBase</text><line style="stroke:#A80036;stroke-width:1.5;" x1="2123.5" x2="2356.5" y1="1317.0692" y2="1317.0692"/><text fill="#000000" font-family="sans-serif" font-size="11" lengthAdjust="spacing" textLength="135" x="2128.5" y="1331.704">执行器（抽象类，V0架构）</text><text fill="#000000" font-family="sans-serif" font-size="11" lengthAdjust="spacing" textLength="180" x="2128.5" y="1344.6591">管理多加速器worker，闭环推理执行</text><line style="stroke:#A80036;stroke-width:1.5;" x1="2123.5" x2="2356.5" y1="1350.9794" y2="1350.9794"/><ellipse cx="2133.5" cy="1361.9794" fill="#84BE84" rx="3" ry="3" style="stroke:#038048;stroke-width:1.0;"/><text fill="#000000" font-family="sans-serif" font-size="11" lengthAdjust="spacing" textLength="209" x="2142.5" y="1365.6141">collective_rpc() RPC调用worker进行执行</text><ellipse cx="2133.5" cy="1374.9345" fill="#84BE84" rx="3" ry="3" style="stroke:#038048;stroke-width:1.0;"/><text fill="#000000" font-family="sans-serif" font-size="11" lengthAdjust="spacing" textLength="136" x="2142.5" y="1378.5692">execute_model() 执行推理</text><ellipse cx="2133.5" cy="1387.8895" fill="#84BE84" rx="3" ry="3" style="stroke:#038048;stroke-width:1.0;"/><text fill="#000000" font-family="sans-serif" font-size="11" lengthAdjust="spacing" textLength="200" x="2142.5" y="1391.5243">wake_up() 唤醒（加载权重+KvCache）</text><ellipse cx="2133.5" cy="1400.8446" fill="#84BE84" rx="3" ry="3" style="stroke:#038048;stroke-width:1.0;"/><text fill="#000000" font-family="sans-serif" font-size="11" lengthAdjust="spacing" textLength="182" x="2142.5" y="1404.4794">sleep() 休眠（卸载权重+KvCache）</text><!--MD5=[a0a1f7f9662f43ef0ece806266f72a6f]
+class Executor--><rect codeLine="197" fill="#FEFECE" filter="url(#fgm7bxr7obhn8)" height="73.9102" id="Executor" style="stroke:#A80036;stroke-width:1.5;" width="266" x="2107" y="1508.7992"/><ellipse cx="2210.75" cy="1524.7992" fill="#A9DCDF" rx="11" ry="11" style="stroke:#A80036;stroke-width:1.0;"/><path d="M2210.6133,1520.1474 L2209.4595,1525.2191 L2211.7754,1525.2191 Z M2209.1191,1517.9062 L2212.1157,1517.9062 L2215.4609,1530.2992 L2213.0122,1530.2992 L2212.2485,1527.2362 L2208.9697,1527.2362 L2208.2227,1530.2992 L2205.7739,1530.2992 Z " fill="#000000"/><text fill="#000000" font-family="sans-serif" font-size="12" font-style="italic" lengthAdjust="spacing" textLength="50" x="2231.25" y="1529.3344">Executor</text><line style="stroke:#A80036;stroke-width:1.5;" x1="2108" x2="2372" y1="1540.7992" y2="1540.7992"/><text fill="#000000" font-family="sans-serif" font-size="11" lengthAdjust="spacing" textLength="135" x="2113" y="1555.434">执行器（抽象类，V1架构）</text><line style="stroke:#A80036;stroke-width:1.5;" x1="2108" x2="2372" y1="1561.7543" y2="1561.7543"/><ellipse cx="2118" cy="1572.7543" fill="#84BE84" rx="3" ry="3" style="stroke:#038048;stroke-width:1.0;"/><text fill="#000000" font-family="sans-serif" font-size="11" lengthAdjust="spacing" textLength="240" x="2127" y="1576.3891">get_class() 工厂方法（uni/mp/ray/external）</text><!--MD5=[ebe526ebdbb068e31047b9acbf2473d5]
+class UniProcExecutor--><rect codeLine="202" fill="#FEFECE" filter="url(#fgm7bxr7obhn8)" height="73.9102" id="UniProcExecutor" style="stroke:#A80036;stroke-width:1.5;" width="125" x="1845.5" y="1806.0992"/><ellipse cx="1860.5" cy="1822.0992" fill="#ADD1B2" rx="11" ry="11" style="stroke:#A80036;stroke-width:1.0;"/><path d="M1862.9731,1828.2423 Q1862.3921,1828.5411 1861.7529,1828.6905 Q1861.1138,1828.8399 1860.4082,1828.8399 Q1857.9014,1828.8399 1856.5815,1827.1881 Q1855.2617,1825.5362 1855.2617,1822.4151 Q1855.2617,1819.2857 1856.5815,1817.6339 Q1857.9014,1815.982 1860.4082,1815.982 Q1861.1138,1815.982 1861.7612,1816.1314 Q1862.4087,1816.2809 1862.9731,1816.5797 L1862.9731,1819.3023 Q1862.3423,1818.7213 1861.7488,1818.4515 Q1861.1553,1818.1817 1860.5244,1818.1817 Q1859.1797,1818.1817 1858.4949,1819.2484 Q1857.8101,1820.315 1857.8101,1822.4151 Q1857.8101,1824.5069 1858.4949,1825.5736 Q1859.1797,1826.6402 1860.5244,1826.6402 Q1861.1553,1826.6402 1861.7488,1826.3705 Q1862.3423,1826.1007 1862.9731,1825.5196 Z " fill="#000000"/><text fill="#000000" font-family="sans-serif" font-size="12" lengthAdjust="spacing" textLength="93" x="1874.5" y="1826.6344">UniProcExecutor</text><line style="stroke:#A80036;stroke-width:1.5;" x1="1846.5" x2="1969.5" y1="1838.0992" y2="1838.0992"/><text fill="#000000" font-family="sans-serif" font-size="11" lengthAdjust="spacing" textLength="110" x="1851.5" y="1852.734">单进程执行器（子类）</text><text fill="#000000" font-family="sans-serif" font-size="11" lengthAdjust="spacing" textLength="33" x="1851.5" y="1865.6891">TODO</text><line style="stroke:#A80036;stroke-width:1.5;" x1="1846.5" x2="1969.5" y1="1872.0094" y2="1872.0094"/><!--MD5=[90bad0e0a9a3382d50988f7cff8ded6e]
+class MultiprocExecutor--><rect codeLine="207" fill="#FEFECE" filter="url(#fgm7bxr7obhn8)" height="99.8203" id="MultiprocExecutor" style="stroke:#A80036;stroke-width:1.5;" width="151" x="2005.5" y="1793.1492"/><ellipse cx="2027.7" cy="1809.1492" fill="#ADD1B2" rx="11" ry="11" style="stroke:#A80036;stroke-width:1.0;"/><path d="M2030.1731,1815.2923 Q2029.5921,1815.5911 2028.9529,1815.7405 Q2028.3138,1815.8899 2027.6082,1815.8899 Q2025.1014,1815.8899 2023.7815,1814.2381 Q2022.4617,1812.5862 2022.4617,1809.4651 Q2022.4617,1806.3357 2023.7815,1804.6839 Q2025.1014,1803.032 2027.6082,1803.032 Q2028.3138,1803.032 2028.9612,1803.1814 Q2029.6087,1803.3309 2030.1731,1803.6297 L2030.1731,1806.3523 Q2029.5423,1805.7713 2028.9488,1805.5015 Q2028.3553,1805.2317 2027.7244,1805.2317 Q2026.3797,1805.2317 2025.6949,1806.2984 Q2025.0101,1807.365 2025.0101,1809.4651 Q2025.0101,1811.5569 2025.6949,1812.6236 Q2026.3797,1813.6902 2027.7244,1813.6902 Q2028.3553,1813.6902 2028.9488,1813.4205 Q2029.5423,1813.1507 2030.1731,1812.5696 Z " fill="#000000"/><text fill="#000000" font-family="sans-serif" font-size="12" lengthAdjust="spacing" textLength="103" x="2043.3" y="1813.6844">MultiprocExecutor</text><line style="stroke:#A80036;stroke-width:1.5;" x1="2006.5" x2="2155.5" y1="1825.1492" y2="1825.1492"/><text fill="#000000" font-family="sans-serif" font-size="11" lengthAdjust="spacing" textLength="125" x="2011.5" y="1839.784">MP多进程执行器（子类）</text><text fill="#000000" font-family="sans-serif" font-size="11" lengthAdjust="spacing" textLength="114" x="2011.5" y="1852.7391">（基于MP实现多进程）</text><text fill="#000000" font-family="sans-serif" font-size="11" lengthAdjust="spacing" textLength="139" x="2011.5" y="1865.6941">（基于MQ实现进程间通信）</text><text fill="#000000" font-family="sans-serif" font-size="11" lengthAdjust="spacing" textLength="33" x="2011.5" y="1878.6492">TODO</text><line style="stroke:#A80036;stroke-width:1.5;" x1="2006.5" x2="2155.5" y1="1884.9695" y2="1884.9695"/><!--MD5=[b7f1925aaec77ca4203c9a8c928fed87]
+class RayDistributedExecutor--><rect codeLine="214" fill="#FEFECE" filter="url(#fgm7bxr7obhn8)" height="151.6406" id="RayDistributedExecutor" style="stroke:#A80036;stroke-width:1.5;" width="418" x="2192" y="1767.2392"/><ellipse cx="2329.25" cy="1783.2392" fill="#ADD1B2" rx="11" ry="11" style="stroke:#A80036;stroke-width:1.0;"/><path d="M2331.7231,1789.3823 Q2331.1421,1789.6811 2330.5029,1789.8305 Q2329.8638,1789.9799 2329.1582,1789.9799 Q2326.6514,1789.9799 2325.3315,1788.3281 Q2324.0117,1786.6762 2324.0117,1783.5551 Q2324.0117,1780.4257 2325.3315,1778.7739 Q2326.6514,1777.122 2329.1582,1777.122 Q2329.8638,1777.122 2330.5112,1777.2714 Q2331.1587,1777.4209 2331.7231,1777.7197 L2331.7231,1780.4423 Q2331.0923,1779.8613 2330.4988,1779.5915 Q2329.9053,1779.3217 2329.2744,1779.3217 Q2327.9297,1779.3217 2327.2449,1780.3884 Q2326.5601,1781.455 2326.5601,1783.5551 Q2326.5601,1785.6469 2327.2449,1786.7136 Q2327.9297,1787.7802 2329.2744,1787.7802 Q2329.9053,1787.7802 2330.4988,1787.5105 Q2331.0923,1787.2407 2331.7231,1786.6596 Z " fill="#000000"/><text fill="#000000" font-family="sans-serif" font-size="12" lengthAdjust="spacing" textLength="135" x="2349.75" y="1787.7744">RayDistributedExecutor</text><line style="stroke:#A80036;stroke-width:1.5;" x1="2193" x2="2609" y1="1799.2392" y2="1799.2392"/><text fill="#000000" font-family="sans-serif" font-size="11" lengthAdjust="spacing" textLength="129" x="2212" y="1813.874">Ray分布式执行器（子类）</text><ellipse cx="2203" cy="1823.1943" fill="none" rx="3" ry="3" style="stroke:#038048;stroke-width:1.0;"/><text fill="#000000" font-family="sans-serif" font-size="11" lengthAdjust="spacing" textLength="166" x="2212" y="1826.8291">workers &lt;RayWorkerWrapper&gt;</text><ellipse cx="2203" cy="1836.1494" fill="none" rx="3" ry="3" style="stroke:#038048;stroke-width:1.0;"/><text fill="#000000" font-family="sans-serif" font-size="11" lengthAdjust="spacing" textLength="392" x="2212" y="1839.7841">pp_tp_workers &lt;RayWorkerWrapper&gt;: worker组（按PP阶段分成多个TP组）</text><ellipse cx="2203" cy="1849.1045" fill="none" rx="3" ry="3" style="stroke:#038048;stroke-width:1.0;"/><text fill="#000000" font-family="sans-serif" font-size="11" lengthAdjust="spacing" textLength="198" x="2212" y="1852.7392">tp_driver_workers: 每个TP组的master</text><ellipse cx="2203" cy="1862.0595" fill="none" rx="3" ry="3" style="stroke:#038048;stroke-width:1.0;"/><text fill="#000000" font-family="sans-serif" font-size="11" lengthAdjust="spacing" textLength="198" x="2212" y="1865.6943">non_driver_workers: 每个TP组的slave</text><line style="stroke:#A80036;stroke-width:1.5;" x1="2193" x2="2609" y1="1872.0146" y2="1872.0146"/><ellipse cx="2203" cy="1883.0146" fill="#84BE84" rx="3" ry="3" style="stroke:#038048;stroke-width:1.0;"/><text fill="#000000" font-family="sans-serif" font-size="11" lengthAdjust="spacing" textLength="139" x="2212" y="1886.6494">execute_model(): 执行推理</text><ellipse cx="2203" cy="1895.9697" fill="#84BE84" rx="3" ry="3" style="stroke:#038048;stroke-width:1.0;"/><text fill="#000000" font-family="sans-serif" font-size="11" lengthAdjust="spacing" textLength="362" x="2212" y="1899.6045">_run_workers(): 基于ray让worker执行start_worker_execution_loop()</text><ellipse cx="2203" cy="1908.9248" fill="#84BE84" rx="3" ry="3" style="stroke:#038048;stroke-width:1.0;"/><text fill="#000000" font-family="sans-serif" font-size="11" lengthAdjust="spacing" textLength="337" x="2212" y="1912.5595">_driver_execute_model(): 基于ray让master执行execute_model()</text><!--MD5=[32448c5bfc6876057730ba6e1875754f]
+class ExecutorWithExternalLauncher--><rect codeLine="226" fill="#FEFECE" filter="url(#fgm7bxr7obhn8)" height="73.9102" id="ExecutorWithExternalLauncher" style="stroke:#A80036;stroke-width:1.5;" width="205" x="2645.5" y="1806.0992"/><ellipse cx="2660.5" cy="1822.0992" fill="#ADD1B2" rx="11" ry="11" style="stroke:#A80036;stroke-width:1.0;"/><path d="M2662.9731,1828.2423 Q2662.3921,1828.5411 2661.7529,1828.6905 Q2661.1138,1828.8399 2660.4082,1828.8399 Q2657.9014,1828.8399 2656.5815,1827.1881 Q2655.2617,1825.5362 2655.2617,1822.4151 Q2655.2617,1819.2857 2656.5815,1817.6339 Q2657.9014,1815.982 2660.4082,1815.982 Q2661.1138,1815.982 2661.7612,1816.1314 Q2662.4087,1816.2809 2662.9731,1816.5797 L2662.9731,1819.3023 Q2662.3423,1818.7213 2661.7488,1818.4515 Q2661.1553,1818.1817 2660.5244,1818.1817 Q2659.1797,1818.1817 2658.4949,1819.2484 Q2657.8101,1820.315 2657.8101,1822.4151 Q2657.8101,1824.5069 2658.4949,1825.5736 Q2659.1797,1826.6402 2660.5244,1826.6402 Q2661.1553,1826.6402 2661.7488,1826.3705 Q2662.3423,1826.1007 2662.9731,1825.5196 Z " fill="#000000"/><text fill="#000000" font-family="sans-serif" font-size="12" lengthAdjust="spacing" textLength="173" x="2674.5" y="1826.6344">ExecutorWithExternalLauncher</text><line style="stroke:#A80036;stroke-width:1.5;" x1="2646.5" x2="2849.5" y1="1838.0992" y2="1838.0992"/><text fill="#000000" font-family="sans-serif" font-size="11" lengthAdjust="spacing" textLength="99" x="2651.5" y="1852.734">外部执行器（子类）</text><text fill="#000000" font-family="sans-serif" font-size="11" lengthAdjust="spacing" textLength="33" x="2651.5" y="1865.6891">TODO</text><line style="stroke:#A80036;stroke-width:1.5;" x1="2646.5" x2="2849.5" y1="1872.0094" y2="1872.0094"/><!--MD5=[8523c9eb2e1b5151dfc9c2a797373c5f]
+class Scheduler--><rect codeLine="240" fill="#FEFECE" filter="url(#fgm7bxr7obhn8)" height="73.9102" id="Scheduler" style="stroke:#A80036;stroke-width:1.5;" width="151" x="1251.5" y="1508.7992"/><ellipse cx="1294.85" cy="1524.7992" fill="#ADD1B2" rx="11" ry="11" style="stroke:#A80036;stroke-width:1.0;"/><path d="M1297.3231,1530.9423 Q1296.7421,1531.2411 1296.1029,1531.3905 Q1295.4638,1531.5399 1294.7582,1531.5399 Q1292.2514,1531.5399 1290.9315,1529.8881 Q1289.6117,1528.2362 1289.6117,1525.1151 Q1289.6117,1521.9857 1290.9315,1520.3339 Q1292.2514,1518.682 1294.7582,1518.682 Q1295.4638,1518.682 1296.1112,1518.8314 Q1296.7587,1518.9809 1297.3231,1519.2797 L1297.3231,1522.0023 Q1296.6923,1521.4213 1296.0988,1521.1515 Q1295.5053,1520.8817 1294.8744,1520.8817 Q1293.5297,1520.8817 1292.8449,1521.9484 Q1292.1601,1523.015 1292.1601,1525.1151 Q1292.1601,1527.2069 1292.8449,1528.2736 Q1293.5297,1529.3402 1294.8744,1529.3402 Q1295.5053,1529.3402 1296.0988,1529.0705 Q1296.6923,1528.8007 1297.3231,1528.2196 Z " fill="#000000"/><text fill="#000000" font-family="sans-serif" font-size="12" lengthAdjust="spacing" textLength="56" x="1315.15" y="1529.3344">Scheduler</text><line style="stroke:#A80036;stroke-width:1.5;" x1="1252.5" x2="1401.5" y1="1540.7992" y2="1540.7992"/><text fill="#000000" font-family="sans-serif" font-size="11" lengthAdjust="spacing" textLength="33" x="1257.5" y="1555.434">调度器</text><line style="stroke:#A80036;stroke-width:1.5;" x1="1252.5" x2="1401.5" y1="1561.7543" y2="1561.7543"/><ellipse cx="1262.5" cy="1572.7543" fill="#84BE84" rx="3" ry="3" style="stroke:#038048;stroke-width:1.0;"/><text fill="#000000" font-family="sans-serif" font-size="11" lengthAdjust="spacing" textLength="125" x="1271.5" y="1576.3891">schedule() 调度推理请求</text><!--MD5=[39b4d1889be4f6c1f2ef774bd044cf4e]
+class KVCacheManager--><rect codeLine="245" fill="#FEFECE" filter="url(#fgm7bxr7obhn8)" height="60.9551" id="KVCacheManager" style="stroke:#A80036;stroke-width:1.5;" width="150" x="1252" y="1812.5792"/><ellipse cx="1274.65" cy="1828.5792" fill="#ADD1B2" rx="11" ry="11" style="stroke:#A80036;stroke-width:1.0;"/><path d="M1277.1231,1834.7223 Q1276.5421,1835.0211 1275.9029,1835.1705 Q1275.2638,1835.3199 1274.5582,1835.3199 Q1272.0514,1835.3199 1270.7315,1833.6681 Q1269.4117,1832.0162 1269.4117,1828.8951 Q1269.4117,1825.7657 1270.7315,1824.1139 Q1272.0514,1822.462 1274.5582,1822.462 Q1275.2638,1822.462 1275.9112,1822.6114 Q1276.5587,1822.7609 1277.1231,1823.0597 L1277.1231,1825.7823 Q1276.4923,1825.2013 1275.8988,1824.9315 Q1275.3053,1824.6617 1274.6744,1824.6617 Q1273.3297,1824.6617 1272.6449,1825.7284 Q1271.9601,1826.795 1271.9601,1828.8951 Q1271.9601,1830.9869 1272.6449,1832.0536 Q1273.3297,1833.1202 1274.6744,1833.1202 Q1275.3053,1833.1202 1275.8988,1832.8505 Q1276.4923,1832.5807 1277.1231,1831.9996 Z " fill="#000000"/><text fill="#000000" font-family="sans-serif" font-size="12" lengthAdjust="spacing" textLength="101" x="1290.35" y="1833.1144">KVCacheManager</text><line style="stroke:#A80036;stroke-width:1.5;" x1="1253" x2="1401" y1="1844.5792" y2="1844.5792"/><text fill="#000000" font-family="sans-serif" font-size="11" lengthAdjust="spacing" textLength="138" x="1258" y="1859.214">KV Cache管理（虚线管理）</text><line style="stroke:#A80036;stroke-width:1.5;" x1="1253" x2="1401" y1="1865.5343" y2="1865.5343"/><!--MD5=[beabc05a4ae3a85d48ec3b265a43b15b]
+class WorkerWrapperBase--><rect codeLine="267" fill="#FEFECE" filter="url(#fgm7bxr7obhn8)" height="112.7754" id="WorkerWrapperBase" style="stroke:#A80036;stroke-width:1.5;" width="167" x="2986.5" y="1786.6692"/><ellipse cx="3009.15" cy="1802.6692" fill="#A9DCDF" rx="11" ry="11" style="stroke:#A80036;stroke-width:1.0;"/><path d="M3009.0133,1798.0174 L3007.8595,1803.0891 L3010.1754,1803.0891 Z M3007.5191,1795.7762 L3010.5157,1795.7762 L3013.8609,1808.1692 L3011.4122,1808.1692 L3010.6485,1805.1062 L3007.3697,1805.1062 L3006.6227,1808.1692 L3004.1739,1808.1692 Z " fill="#000000"/><text fill="#000000" font-family="sans-serif" font-size="12" font-style="italic" lengthAdjust="spacing" textLength="118" x="3024.85" y="1807.2044">WorkerWrapperBase</text><line style="stroke:#A80036;stroke-width:1.5;" x1="2987.5" x2="3152.5" y1="1818.6692" y2="1818.6692"/><text fill="#000000" font-family="sans-serif" font-size="11" lengthAdjust="spacing" textLength="114" x="3006.5" y="1833.304">worker包装（抽象类）</text><text fill="#000000" font-family="sans-serif" font-size="11" lengthAdjust="spacing" textLength="114" x="3006.5" y="1846.2591">用于worker的lazy_init</text><ellipse cx="2997.5" cy="1855.5794" fill="none" rx="3" ry="3" style="stroke:#038048;stroke-width:1.0;"/><text fill="#000000" font-family="sans-serif" font-size="11" lengthAdjust="spacing" textLength="126" x="3006.5" y="1859.2141">workers &lt;WorkerBase&gt;</text><line style="stroke:#A80036;stroke-width:1.5;" x1="2987.5" x2="3152.5" y1="1865.5345" y2="1865.5345"/><ellipse cx="2997.5" cy="1876.5345" fill="#84BE84" rx="3" ry="3" style="stroke:#038048;stroke-width:1.0;"/><text fill="#000000" font-family="sans-serif" font-size="11" lengthAdjust="spacing" textLength="141" x="3006.5" y="1880.1692">init_worker() 初始化worker</text><ellipse cx="2997.5" cy="1889.4895" fill="#84BE84" rx="3" ry="3" style="stroke:#038048;stroke-width:1.0;"/><text fill="#000000" font-family="sans-serif" font-size="11" lengthAdjust="spacing" textLength="97" x="3006.5" y="1893.1243">execute_method()</text><!--MD5=[ed89e8b87a111dedabbfd9695dab7937]
+class RayWorkerWrapper--><rect codeLine="275" fill="#FEFECE" filter="url(#fgm7bxr7obhn8)" height="73.9102" id="RayWorkerWrapper" style="stroke:#A80036;stroke-width:1.5;" width="233" x="2953.5" y="2025.3092"/><ellipse cx="3009.75" cy="2041.3092" fill="#ADD1B2" rx="11" ry="11" style="stroke:#A80036;stroke-width:1.0;"/><path d="M3012.2231,2047.4523 Q3011.6421,2047.7511 3011.0029,2047.9005 Q3010.3638,2048.0499 3009.6582,2048.0499 Q3007.1514,2048.0499 3005.8315,2046.3981 Q3004.5117,2044.7462 3004.5117,2041.6251 Q3004.5117,2038.4957 3005.8315,2036.8439 Q3007.1514,2035.192 3009.6582,2035.192 Q3010.3638,2035.192 3011.0112,2035.3414 Q3011.6587,2035.4909 3012.2231,2035.7897 L3012.2231,2038.5123 Q3011.5923,2037.9313 3010.9988,2037.6615 Q3010.4053,2037.3917 3009.7744,2037.3917 Q3008.4297,2037.3917 3007.7449,2038.4584 Q3007.0601,2039.525 3007.0601,2041.6251 Q3007.0601,2043.7169 3007.7449,2044.7836 Q3008.4297,2045.8502 3009.7744,2045.8502 Q3010.4053,2045.8502 3010.9988,2045.5805 Q3011.5923,2045.3107 3012.2231,2044.7296 Z " fill="#000000"/><text fill="#000000" font-family="sans-serif" font-size="12" lengthAdjust="spacing" textLength="112" x="3030.25" y="2045.8444">RayWorkerWrapper</text><line style="stroke:#A80036;stroke-width:1.5;" x1="2954.5" x2="3185.5" y1="2057.3092" y2="2057.3092"/><text fill="#000000" font-family="sans-serif" font-size="11" lengthAdjust="spacing" textLength="22" x="2959.5" y="2071.944">子类</text><line style="stroke:#A80036;stroke-width:1.5;" x1="2954.5" x2="3185.5" y1="2078.2643" y2="2078.2643"/><ellipse cx="2964.5" cy="2089.2643" fill="#84BE84" rx="3" ry="3" style="stroke:#038048;stroke-width:1.0;"/><text fill="#000000" font-family="sans-serif" font-size="11" lengthAdjust="spacing" textLength="207" x="2973.5" y="2092.8991">execute_model_ray() 单worker执行推理</text><!--MD5=[80c26e798753be2df84fe7d8c65249ad]
+class WorkerBase--><rect codeLine="280" fill="#FEFECE" filter="url(#fgm7bxr7obhn8)" height="112.7754" id="WorkerBase" style="stroke:#A80036;stroke-width:1.5;" width="365" x="3221.5" y="2005.8792"/><ellipse cx="3365.75" cy="2021.8792" fill="#A9DCDF" rx="11" ry="11" style="stroke:#A80036;stroke-width:1.0;"/><path d="M3365.6133,2017.2274 L3364.4595,2022.2991 L3366.7754,2022.2991 Z M3364.1191,2014.9862 L3367.1157,2014.9862 L3370.4609,2027.3792 L3368.0122,2027.3792 L3367.2485,2024.3162 L3363.9697,2024.3162 L3363.2227,2027.3792 L3360.7739,2027.3792 Z " fill="#000000"/><text fill="#000000" font-family="sans-serif" font-size="12" font-style="italic" lengthAdjust="spacing" textLength="68" x="3386.25" y="2026.4144">WorkerBase</text><line style="stroke:#A80036;stroke-width:1.5;" x1="3222.5" x2="3585.5" y1="2037.8792" y2="2037.8792"/><text fill="#000000" font-family="sans-serif" font-size="11" lengthAdjust="spacing" textLength="99" x="3241.5" y="2052.514">工作进程（抽象类）</text><ellipse cx="3232.5" cy="2061.8343" fill="none" rx="3" ry="3" style="stroke:#038048;stroke-width:1.0;"/><text fill="#000000" font-family="sans-serif" font-size="11" lengthAdjust="spacing" textLength="239" x="3241.5" y="2065.4691">model_runner &lt;ModelRunnerBase&gt; 模型前向</text><line style="stroke:#A80036;stroke-width:1.5;" x1="3222.5" x2="3585.5" y1="2071.7894" y2="2071.7894"/><ellipse cx="3232.5" cy="2082.7894" fill="#84BE84" rx="3" ry="3" style="stroke:#038048;stroke-width:1.0;"/><text fill="#000000" font-family="sans-serif" font-size="11" lengthAdjust="spacing" textLength="123" x="3241.5" y="2086.4241">init_device() 初始化设备</text><ellipse cx="3232.5" cy="2095.7445" fill="#84BE84" rx="3" ry="3" style="stroke:#038048;stroke-width:1.0;"/><text fill="#000000" font-family="sans-serif" font-size="11" lengthAdjust="spacing" textLength="339" x="3241.5" y="2099.3792">load_model() 加载模型和权重（=&gt;model_runner.load_model()）</text><ellipse cx="3232.5" cy="2108.6995" fill="#84BE84" rx="3" ry="3" style="stroke:#038048;stroke-width:1.0;"/><text fill="#000000" font-family="sans-serif" font-size="11" lengthAdjust="spacing" textLength="184" x="3241.5" y="2112.3343">execute_model() 单worker执行推理</text><!--MD5=[7b5bd88a8a025decccf0c9eac4aaabe9]
+class Worker--><rect codeLine="288" fill="#FEFECE" filter="url(#fgm7bxr7obhn8)" height="60.9551" id="Worker" style="stroke:#A80036;stroke-width:1.5;" width="78" x="3508" y="2213.6092"/><ellipse cx="3525.25" cy="2229.6092" fill="#ADD1B2" rx="11" ry="11" style="stroke:#A80036;stroke-width:1.0;"/><path d="M3527.7231,2235.7523 Q3527.1421,2236.0511 3526.5029,2236.2005 Q3525.8638,2236.3499 3525.1582,2236.3499 Q3522.6514,2236.3499 3521.3315,2234.6981 Q3520.0117,2233.0462 3520.0117,2229.9251 Q3520.0117,2226.7957 3521.3315,2225.1439 Q3522.6514,2223.492 3525.1582,2223.492 Q3525.8638,2223.492 3526.5112,2223.6414 Q3527.1587,2223.7909 3527.7231,2224.0897 L3527.7231,2226.8123 Q3527.0923,2226.2313 3526.4988,2225.9615 Q3525.9053,2225.6917 3525.2744,2225.6917 Q3523.9297,2225.6917 3523.2449,2226.7584 Q3522.5601,2227.825 3522.5601,2229.9251 Q3522.5601,2232.0169 3523.2449,2233.0836 Q3523.9297,2234.1502 3525.2744,2234.1502 Q3525.9053,2234.1502 3526.4988,2233.8805 Q3527.0923,2233.6107 3527.7231,2233.0296 Z " fill="#000000"/><text fill="#000000" font-family="sans-serif" font-size="12" lengthAdjust="spacing" textLength="41" x="3539.75" y="2234.1444">Worker</text><line style="stroke:#A80036;stroke-width:1.5;" x1="3509" x2="3585" y1="2245.6092" y2="2245.6092"/><text fill="#000000" font-family="sans-serif" font-size="11" lengthAdjust="spacing" textLength="66" x="3514" y="2260.244">GPU工作进程</text><line style="stroke:#A80036;stroke-width:1.5;" x1="3509" x2="3585" y1="2266.5643" y2="2266.5643"/><!--MD5=[f6f7a47cc369b7cdea4545f66d8784d8]
+class NPUWorker--><rect codeLine="292" fill="#FEFECE" filter="url(#fgm7bxr7obhn8)" height="60.9551" id="NPUWorker" style="stroke:#A80036;stroke-width:1.5;" width="173" x="3300.5" y="2213.6092"/><ellipse cx="3350.25" cy="2229.6092" fill="#ADD1B2" rx="11" ry="11" style="stroke:#A80036;stroke-width:1.0;"/><path d="M3352.7231,2235.7523 Q3352.1421,2236.0511 3351.5029,2236.2005 Q3350.8638,2236.3499 3350.1582,2236.3499 Q3347.6514,2236.3499 3346.3315,2234.6981 Q3345.0117,2233.0462 3345.0117,2229.9251 Q3345.0117,2226.7957 3346.3315,2225.1439 Q3347.6514,2223.492 3350.1582,2223.492 Q3350.8638,2223.492 3351.5112,2223.6414 Q3352.1587,2223.7909 3352.7231,2224.0897 L3352.7231,2226.8123 Q3352.0923,2226.2313 3351.4988,2225.9615 Q3350.9053,2225.6917 3350.2744,2225.6917 Q3348.9297,2225.6917 3348.2449,2226.7584 Q3347.5601,2227.825 3347.5601,2229.9251 Q3347.5601,2232.0169 3348.2449,2233.0836 Q3348.9297,2234.1502 3350.2744,2234.1502 Q3350.9053,2234.1502 3351.4988,2233.8805 Q3352.0923,2233.6107 3352.7231,2233.0296 Z " fill="#000000"/><text fill="#000000" font-family="sans-serif" font-size="12" lengthAdjust="spacing" textLength="65" x="3370.75" y="2234.1444">NPUWorker</text><line style="stroke:#A80036;stroke-width:1.5;" x1="3301.5" x2="3472.5" y1="2245.6092" y2="2245.6092"/><text fill="#000000" font-family="sans-serif" font-size="11" lengthAdjust="spacing" textLength="161" x="3306.5" y="2260.244">NPU工作进程（vLLM-Ascend）</text><line style="stroke:#A80036;stroke-width:1.5;" x1="3301.5" x2="3472.5" y1="2266.5643" y2="2266.5643"/><!--MD5=[9dc359979fe92544c395503eed1c678a]
+class ModelRunnerBase--><rect codeLine="305" fill="#FEFECE" filter="url(#fgm7bxr7obhn8)" height="86.8652" id="ModelRunnerBase" style="stroke:#A80036;stroke-width:1.5;" width="261" x="3663.5" y="2200.6492"/><ellipse cx="3738.25" cy="2216.6492" fill="#A9DCDF" rx="11" ry="11" style="stroke:#A80036;stroke-width:1.0;"/><path d="M3738.1133,2211.9974 L3736.9595,2217.0691 L3739.2754,2217.0691 Z M3736.6191,2209.7562 L3739.6157,2209.7562 L3742.9609,2222.1492 L3740.5122,2222.1492 L3739.7485,2219.0862 L3736.4697,2219.0862 L3735.7227,2222.1492 L3733.2739,2222.1492 Z " fill="#000000"/><text fill="#000000" font-family="sans-serif" font-size="12" font-style="italic" lengthAdjust="spacing" textLength="103" x="3758.75" y="2221.1844">ModelRunnerBase</text><line style="stroke:#A80036;stroke-width:1.5;" x1="3664.5" x2="3923.5" y1="2232.6492" y2="2232.6492"/><text fill="#000000" font-family="sans-serif" font-size="11" lengthAdjust="spacing" textLength="110" x="3669.5" y="2247.284">模型运行时（抽象类）</text><line style="stroke:#A80036;stroke-width:1.5;" x1="3664.5" x2="3923.5" y1="2253.6043" y2="2253.6043"/><ellipse cx="3674.5" cy="2264.6043" fill="#84BE84" rx="3" ry="3" style="stroke:#038048;stroke-width:1.0;"/><text fill="#000000" font-family="sans-serif" font-size="11" lengthAdjust="spacing" textLength="235" x="3683.5" y="2268.2391">prepare_model_input() 准备模型输入（input)</text><ellipse cx="3674.5" cy="2277.5594" fill="#84BE84" rx="3" ry="3" style="stroke:#038048;stroke-width:1.0;"/><text fill="#000000" font-family="sans-serif" font-size="11" lengthAdjust="spacing" textLength="200" x="3683.5" y="2281.1941">execute_model() 模型前向（forward）</text><!--MD5=[86041d625bca06434e742c0a5bb20725]
+class GPUModelRunner--><rect codeLine="311" fill="#FEFECE" filter="url(#fgm7bxr7obhn8)" height="190.5059" id="GPUModelRunner" style="stroke:#A80036;stroke-width:1.5;" width="349" x="3641.5" y="2348.5192"/><ellipse cx="3761.75" cy="2364.5192" fill="#ADD1B2" rx="11" ry="11" style="stroke:#A80036;stroke-width:1.0;"/><path d="M3764.2231,2370.6623 Q3763.6421,2370.9611 3763.0029,2371.1105 Q3762.3638,2371.2599 3761.6582,2371.2599 Q3759.1514,2371.2599 3757.8315,2369.6081 Q3756.5117,2367.9562 3756.5117,2364.8351 Q3756.5117,2361.7057 3757.8315,2360.0539 Q3759.1514,2358.402 3761.6582,2358.402 Q3762.3638,2358.402 3763.0112,2358.5514 Q3763.6587,2358.7009 3764.2231,2358.9997 L3764.2231,2361.7223 Q3763.5923,2361.1413 3762.9988,2360.8715 Q3762.4053,2360.6017 3761.7744,2360.6017 Q3760.4297,2360.6017 3759.7449,2361.6684 Q3759.0601,2362.735 3759.0601,2364.8351 Q3759.0601,2366.9269 3759.7449,2367.9936 Q3760.4297,2369.0602 3761.7744,2369.0602 Q3762.4053,2369.0602 3762.9988,2368.7905 Q3763.5923,2368.5207 3764.2231,2367.9396 Z " fill="#000000"/><text fill="#000000" font-family="sans-serif" font-size="12" lengthAdjust="spacing" textLength="100" x="3782.25" y="2369.0544">GPUModelRunner</text><line style="stroke:#A80036;stroke-width:1.5;" x1="3642.5" x2="3989.5" y1="2380.5192" y2="2380.5192"/><text fill="#000000" font-family="sans-serif" font-size="11" lengthAdjust="spacing" textLength="121" x="3661.5" y="2395.154">GPU模型运行时（子类）</text><ellipse cx="3652.5" cy="2404.4743" fill="none" rx="3" ry="3" style="stroke:#038048;stroke-width:1.0;"/><text fill="#000000" font-family="sans-serif" font-size="11" lengthAdjust="spacing" textLength="247" x="3661.5" y="2408.1091">graph_runner &lt;CUDAGraphRunner&gt; 图运行时</text><ellipse cx="3652.5" cy="2417.4294" fill="none" rx="3" ry="3" style="stroke:#038048;stroke-width:1.0;"/><text fill="#000000" font-family="sans-serif" font-size="11" lengthAdjust="spacing" textLength="293" x="3661.5" y="2421.0641">cudagraph_batch_sizes &lt;List[Int]&gt; 要捕获的batch_size</text><ellipse cx="3652.5" cy="2430.3845" fill="none" rx="3" ry="3" style="stroke:#038048;stroke-width:1.0;"/><text fill="#000000" font-family="sans-serif" font-size="11" lengthAdjust="spacing" textLength="159" x="3661.5" y="2434.0192">graph_memory_pool 捕获的图</text><ellipse cx="3652.5" cy="2443.3395" fill="none" rx="3" ry="3" style="stroke:#038048;stroke-width:1.0;"/><text fill="#000000" font-family="sans-serif" font-size="11" lengthAdjust="spacing" textLength="233" x="3661.5" y="2446.9743">model &lt;torch.nn.Module&gt; PyTorch模型实例</text><ellipse cx="3652.5" cy="2456.2946" fill="none" rx="3" ry="3" style="stroke:#038048;stroke-width:1.0;"/><text fill="#000000" font-family="sans-serif" font-size="11" lengthAdjust="spacing" textLength="168" x="3661.5" y="2459.9294">drafter &lt;xxProposer&gt; 草稿模型</text><ellipse cx="3652.5" cy="2469.2497" fill="none" rx="3" ry="3" style="stroke:#038048;stroke-width:1.0;"/><text fill="#000000" font-family="sans-serif" font-size="11" lengthAdjust="spacing" textLength="245" x="3661.5" y="2472.8845">attn_backend &lt;AttentionBackend&gt; 注意力后端</text><ellipse cx="3652.5" cy="2482.2048" fill="none" rx="3" ry="3" style="stroke:#038048;stroke-width:1.0;"/><text fill="#000000" font-family="sans-serif" font-size="11" lengthAdjust="spacing" textLength="112" x="3661.5" y="2485.8395">sampler 随机数采样器</text><line style="stroke:#A80036;stroke-width:1.5;" x1="3642.5" x2="3989.5" y1="2492.1598" y2="2492.1598"/><ellipse cx="3652.5" cy="2503.1598" fill="#84BE84" rx="3" ry="3" style="stroke:#038048;stroke-width:1.0;"/><text fill="#000000" font-family="sans-serif" font-size="11" lengthAdjust="spacing" textLength="150" x="3661.5" y="2506.7946">load_model() 加载模型和权重</text><ellipse cx="3652.5" cy="2516.1149" fill="#84BE84" rx="3" ry="3" style="stroke:#038048;stroke-width:1.0;"/><text fill="#000000" font-family="sans-serif" font-size="11" lengthAdjust="spacing" textLength="323" x="3661.5" y="2519.7497">capture_model() 捕获model在预设batch_size下的CUDAGraph</text><ellipse cx="3652.5" cy="2529.07" fill="#84BE84" rx="3" ry="3" style="stroke:#038048;stroke-width:1.0;"/><text fill="#000000" font-family="sans-serif" font-size="11" lengthAdjust="spacing" textLength="200" x="3661.5" y="2532.7048">execute_model() 模型运行（forward）</text><!--MD5=[36ba1e569b5f9f4c2e64dad192f81b2f]
+class NPUModelRunner--><rect codeLine="325" fill="#FEFECE" filter="url(#fgm7bxr7obhn8)" height="60.9551" id="NPUModelRunner" style="stroke:#A80036;stroke-width:1.5;" width="133" x="3641.5" y="2670.4992"/><ellipse cx="3656.95" cy="2686.4992" fill="#ADD1B2" rx="11" ry="11" style="stroke:#A80036;stroke-width:1.0;"/><path d="M3659.4231,2692.6423 Q3658.8421,2692.9411 3658.2029,2693.0905 Q3657.5638,2693.2399 3656.8582,2693.2399 Q3654.3514,2693.2399 3653.0315,2691.5881 Q3651.7117,2689.9362 3651.7117,2686.8151 Q3651.7117,2683.6857 3653.0315,2682.0339 Q3654.3514,2680.382 3656.8582,2680.382 Q3657.5638,2680.382 3658.2112,2680.5314 Q3658.8587,2680.6809 3659.4231,2680.9797 L3659.4231,2683.7023 Q3658.7923,2683.1213 3658.1988,2682.8515 Q3657.6053,2682.5817 3656.9744,2682.5817 Q3655.6297,2682.5817 3654.9449,2683.6484 Q3654.2601,2684.715 3654.2601,2686.8151 Q3654.2601,2688.9069 3654.9449,2689.9736 Q3655.6297,2691.0402 3656.9744,2691.0402 Q3657.6053,2691.0402 3658.1988,2690.7705 Q3658.7923,2690.5007 3659.4231,2689.9196 Z " fill="#000000"/><text fill="#000000" font-family="sans-serif" font-size="12" lengthAdjust="spacing" textLength="100" x="3671.05" y="2691.0344">NPUModelRunner</text><line style="stroke:#A80036;stroke-width:1.5;" x1="3642.5" x2="3773.5" y1="2702.4992" y2="2702.4992"/><text fill="#000000" font-family="sans-serif" font-size="11" lengthAdjust="spacing" textLength="121" x="3647.5" y="2717.134">NPU模型运行时（子类）</text><line style="stroke:#A80036;stroke-width:1.5;" x1="3642.5" x2="3773.5" y1="2723.4543" y2="2723.4543"/><!--MD5=[2a752c3fd37002377267d41289ad1af3]
+class CUDAGraphRunner--><rect codeLine="336" fill="#FEFECE" filter="url(#fgm7bxr7obhn8)" height="48" id="CUDAGraphRunner" style="stroke:#A80036;stroke-width:1.5;" width="142" x="3809" y="2676.9792"/><ellipse cx="3824" cy="2692.9792" fill="#ADD1B2" rx="11" ry="11" style="stroke:#A80036;stroke-width:1.0;"/><path d="M3826.4731,2699.1223 Q3825.8921,2699.4211 3825.2529,2699.5705 Q3824.6138,2699.7199 3823.9082,2699.7199 Q3821.4014,2699.7199 3820.0815,2698.0681 Q3818.7617,2696.4162 3818.7617,2693.2951 Q3818.7617,2690.1657 3820.0815,2688.5139 Q3821.4014,2686.862 3823.9082,2686.862 Q3824.6138,2686.862 3825.2612,2687.0114 Q3825.9087,2687.1609 3826.4731,2687.4597 L3826.4731,2690.1823 Q3825.8423,2689.6013 3825.2488,2689.3315 Q3824.6553,2689.0617 3824.0244,2689.0617 Q3822.6797,2689.0617 3821.9949,2690.1284 Q3821.3101,2691.195 3821.3101,2693.2951 Q3821.3101,2695.3869 3821.9949,2696.4536 Q3822.6797,2697.5202 3824.0244,2697.5202 Q3824.6553,2697.5202 3825.2488,2697.2505 Q3825.8423,2696.9807 3826.4731,2696.3996 Z " fill="#000000"/><text fill="#000000" font-family="sans-serif" font-size="12" lengthAdjust="spacing" textLength="110" x="3838" y="2697.5144">CUDAGraphRunner</text><line style="stroke:#A80036;stroke-width:1.5;" x1="3810" x2="3950" y1="2708.9792" y2="2708.9792"/><line style="stroke:#A80036;stroke-width:1.5;" x1="3810" x2="3950" y1="2716.9792" y2="2716.9792"/><!--MD5=[f082db27c9ab8641145d5ab9144e9431]
+class BaseModelLoader--><rect codeLine="349" fill="#FEFECE" filter="url(#fgm7bxr7obhn8)" height="73.9102" id="BaseModelLoader" style="stroke:#A80036;stroke-width:1.5;" width="176" x="4955" y="2664.0192"/><ellipse cx="4988.9" cy="2680.0192" fill="#A9DCDF" rx="11" ry="11" style="stroke:#A80036;stroke-width:1.0;"/><path d="M4988.7633,2675.3674 L4987.6095,2680.4391 L4989.9254,2680.4391 Z M4987.2691,2673.1262 L4990.2657,2673.1262 L4993.6109,2685.5192 L4991.1622,2685.5192 L4990.3985,2682.4562 L4987.1197,2682.4562 L4986.3727,2685.5192 L4983.9239,2685.5192 Z " fill="#000000"/><text fill="#000000" font-family="sans-serif" font-size="12" font-style="italic" lengthAdjust="spacing" textLength="102" x="5007.1" y="2684.5544">BaseModelLoader</text><line style="stroke:#A80036;stroke-width:1.5;" x1="4956" x2="5130" y1="2696.0192" y2="2696.0192"/><text fill="#000000" font-family="sans-serif" font-size="11" lengthAdjust="spacing" textLength="99" x="4961" y="2710.654">权重加载（抽象类）</text><line style="stroke:#A80036;stroke-width:1.5;" x1="4956" x2="5130" y1="2716.9743" y2="2716.9743"/><ellipse cx="4966" cy="2727.9743" fill="#84BE84" rx="3" ry="3" style="stroke:#038048;stroke-width:1.0;"/><text fill="#000000" font-family="sans-serif" font-size="11" lengthAdjust="spacing" textLength="150" x="4975" y="2731.6091">load_model() 加载模型和权重</text><!--MD5=[4bb256b8f1cbfdf9d60a6270dd89895d]
+class AutoWeightsLoader--><rect codeLine="354" fill="#FEFECE" filter="url(#fgm7bxr7obhn8)" height="86.8652" id="AutoWeightsLoader" style="stroke:#A80036;stroke-width:1.5;" width="266" x="5166" y="2657.5492"/><ellipse cx="5239.75" cy="2673.5492" fill="#ADD1B2" rx="11" ry="11" style="stroke:#A80036;stroke-width:1.0;"/><path d="M5242.2231,2679.6923 Q5241.6421,2679.9911 5241.0029,2680.1405 Q5240.3638,2680.2899 5239.6582,2680.2899 Q5237.1514,2680.2899 5235.8315,2678.6381 Q5234.5117,2676.9862 5234.5117,2673.8651 Q5234.5117,2670.7357 5235.8315,2669.0839 Q5237.1514,2667.432 5239.6582,2667.432 Q5240.3638,2667.432 5241.0112,2667.5814 Q5241.6587,2667.7309 5242.2231,2668.0297 L5242.2231,2670.7523 Q5241.5923,2670.1713 5240.9988,2669.9015 Q5240.4053,2669.6317 5239.7744,2669.6317 Q5238.4297,2669.6317 5237.7449,2670.6984 Q5237.0601,2671.765 5237.0601,2673.8651 Q5237.0601,2675.9569 5237.7449,2677.0236 Q5238.4297,2678.0902 5239.7744,2678.0902 Q5240.4053,2678.0902 5240.9988,2677.8205 Q5241.5923,2677.5507 5242.2231,2676.9696 Z " fill="#000000"/><text fill="#000000" font-family="sans-serif" font-size="12" lengthAdjust="spacing" textLength="110" x="5260.25" y="2678.0844">AutoWeightsLoader</text><line style="stroke:#A80036;stroke-width:1.5;" x1="5167" x2="5431" y1="2689.5492" y2="2689.5492"/><text fill="#000000" font-family="sans-serif" font-size="11" lengthAdjust="spacing" textLength="117" x="5186" y="2704.184">为module递归加载权重</text><ellipse cx="5177" cy="2713.5043" fill="none" rx="3" ry="3" style="stroke:#038048;stroke-width:1.0;"/><text fill="#000000" font-family="sans-serif" font-size="11" lengthAdjust="spacing" textLength="240" x="5186" y="2717.1391">module &lt;torch.nn.Module&gt; 要加载权重的模块</text><line style="stroke:#A80036;stroke-width:1.5;" x1="5167" x2="5431" y1="2723.4594" y2="2723.4594"/><ellipse cx="5177" cy="2734.4594" fill="#84BE84" rx="3" ry="3" style="stroke:#038048;stroke-width:1.0;"/><text fill="#000000" font-family="sans-serif" font-size="11" lengthAdjust="spacing" textLength="176" x="5186" y="2738.0941">load_weights() 加载权重到module</text><!--MD5=[4f0f768095827f2747ae82c3ce5de919]
+class initialize_model--><rect codeLine="375" fill="#FEFECE" filter="url(#fgm7bxr7obhn8)" height="48" id="initialize_model" style="stroke:#A80036;stroke-width:1.5;" width="121" x="4365.5" y="2676.9792"/><ellipse cx="4380.5" cy="2692.9792" fill="#ADD1B2" rx="11" ry="11" style="stroke:#A80036;stroke-width:1.0;"/><path d="M4382.9731,2699.1223 Q4382.3921,2699.4211 4381.7529,2699.5705 Q4381.1138,2699.7199 4380.4082,2699.7199 Q4377.9014,2699.7199 4376.5815,2698.0681 Q4375.2617,2696.4162 4375.2617,2693.2951 Q4375.2617,2690.1657 4376.5815,2688.5139 Q4377.9014,2686.862 4380.4082,2686.862 Q4381.1138,2686.862 4381.7612,2687.0114 Q4382.4087,2687.1609 4382.9731,2687.4597 L4382.9731,2690.1823 Q4382.3423,2689.6013 4381.7488,2689.3315 Q4381.1553,2689.0617 4380.5244,2689.0617 Q4379.1797,2689.0617 4378.4949,2690.1284 Q4377.8101,2691.195 4377.8101,2693.2951 Q4377.8101,2695.3869 4378.4949,2696.4536 Q4379.1797,2697.5202 4380.5244,2697.5202 Q4381.1553,2697.5202 4381.7488,2697.2505 Q4382.3423,2696.9807 4382.9731,2696.3996 Z " fill="#000000"/><text fill="#000000" font-family="sans-serif" font-size="12" lengthAdjust="spacing" textLength="89" x="4394.5" y="2697.5144">initialize_model</text><line style="stroke:#A80036;stroke-width:1.5;" x1="4366.5" x2="4485.5" y1="2708.9792" y2="2708.9792"/><line style="stroke:#A80036;stroke-width:1.5;" x1="4366.5" x2="4485.5" y1="2716.9792" y2="2716.9792"/><!--MD5=[28e2e9d3a3055a8ba0ccd44e244d59cb]
+class get_model_architecture--><rect codeLine="376" fill="#FEFECE" filter="url(#fgm7bxr7obhn8)" height="48" id="get_model_architecture" style="stroke:#A80036;stroke-width:1.5;" width="166" x="4267" y="2824.9292"/><ellipse cx="4282" cy="2840.9292" fill="#ADD1B2" rx="11" ry="11" style="stroke:#A80036;stroke-width:1.0;"/><path d="M4284.4731,2847.0723 Q4283.8921,2847.3711 4283.2529,2847.5205 Q4282.6138,2847.6699 4281.9082,2847.6699 Q4279.4014,2847.6699 4278.0815,2846.0181 Q4276.7617,2844.3662 4276.7617,2841.2451 Q4276.7617,2838.1157 4278.0815,2836.4639 Q4279.4014,2834.812 4281.9082,2834.812 Q4282.6138,2834.812 4283.2612,2834.9614 Q4283.9087,2835.1109 4284.4731,2835.4097 L4284.4731,2838.1323 Q4283.8423,2837.5513 4283.2488,2837.2815 Q4282.6553,2837.0117 4282.0244,2837.0117 Q4280.6797,2837.0117 4279.9949,2838.0784 Q4279.3101,2839.145 4279.3101,2841.2451 Q4279.3101,2843.3369 4279.9949,2844.4036 Q4280.6797,2845.4702 4282.0244,2845.4702 Q4282.6553,2845.4702 4283.2488,2845.2005 Q4283.8423,2844.9307 4284.4731,2844.3496 Z " fill="#000000"/><text fill="#000000" font-family="sans-serif" font-size="12" lengthAdjust="spacing" textLength="134" x="4296" y="2845.4644">get_model_architecture</text><line style="stroke:#A80036;stroke-width:1.5;" x1="4268" x2="4432" y1="2856.9292" y2="2856.9292"/><line style="stroke:#A80036;stroke-width:1.5;" x1="4268" x2="4432" y1="2864.9292" y2="2864.9292"/><!--MD5=[53fe7423d225a06337efeef40d131f26]
+class ModelRegistry--><rect codeLine="378" fill="#FEFECE" filter="url(#fgm7bxr7obhn8)" height="73.9102" id="ModelRegistry" style="stroke:#A80036;stroke-width:1.5;" width="314" x="4151" y="2946.8892"/><ellipse cx="4263.25" cy="2962.8892" fill="#ADD1B2" rx="11" ry="11" style="stroke:#A80036;stroke-width:1.0;"/><path d="M4265.7231,2969.0323 Q4265.1421,2969.3311 4264.5029,2969.4805 Q4263.8638,2969.6299 4263.1582,2969.6299 Q4260.6514,2969.6299 4259.3315,2967.9781 Q4258.0117,2966.3262 4258.0117,2963.2051 Q4258.0117,2960.0757 4259.3315,2958.4239 Q4260.6514,2956.772 4263.1582,2956.772 Q4263.8638,2956.772 4264.5112,2956.9214 Q4265.1587,2957.0709 4265.7231,2957.3697 L4265.7231,2960.0923 Q4265.0923,2959.5113 4264.4988,2959.2415 Q4263.9053,2958.9717 4263.2744,2958.9717 Q4261.9297,2958.9717 4261.2449,2960.0384 Q4260.5601,2961.105 4260.5601,2963.2051 Q4260.5601,2965.2969 4261.2449,2966.3636 Q4261.9297,2967.4302 4263.2744,2967.4302 Q4263.9053,2967.4302 4264.4988,2967.1605 Q4265.0923,2966.8907 4265.7231,2966.3096 Z " fill="#000000"/><text fill="#000000" font-family="sans-serif" font-size="12" lengthAdjust="spacing" textLength="81" x="4283.75" y="2967.4244">ModelRegistry</text><line style="stroke:#A80036;stroke-width:1.5;" x1="4152" x2="4464" y1="2978.8892" y2="2978.8892"/><text fill="#000000" font-family="sans-serif" font-size="11" lengthAdjust="spacing" textLength="77" x="4157" y="2993.524">模型架构注册表</text><line style="stroke:#A80036;stroke-width:1.5;" x1="4152" x2="4464" y1="2999.8443" y2="2999.8443"/><ellipse cx="4162" cy="3010.8443" fill="#84BE84" rx="3" ry="3" style="stroke:#038048;stroke-width:1.0;"/><text fill="#000000" font-family="sans-serif" font-size="11" lengthAdjust="spacing" textLength="288" x="4171" y="3014.4791">resolve_model_cls() =&gt; torch.nn.Module 匹配模型架构</text><!--MD5=[eb221daaf8ca44f8abe28a8deffa1518]
+class Qwen2ForCausalLM--><rect codeLine="383" fill="#FEFECE" filter="url(#fgm7bxr7obhn8)" height="138.6855" id="Qwen2ForCausalLM" style="stroke:#A80036;stroke-width:1.5;" width="420" x="4070" y="3081.7992"/><ellipse cx="4219.75" cy="3097.7992" fill="#ADD1B2" rx="11" ry="11" style="stroke:#A80036;stroke-width:1.0;"/><path d="M4222.2231,3103.9423 Q4221.6421,3104.2411 4221.0029,3104.3905 Q4220.3638,3104.5399 4219.6582,3104.5399 Q4217.1514,3104.5399 4215.8315,3102.8881 Q4214.5117,3101.2362 4214.5117,3098.1151 Q4214.5117,3094.9857 4215.8315,3093.3339 Q4217.1514,3091.682 4219.6582,3091.682 Q4220.3638,3091.682 4221.0112,3091.8314 Q4221.6587,3091.9809 4222.2231,3092.2797 L4222.2231,3095.0023 Q4221.5923,3094.4213 4220.9988,3094.1515 Q4220.4053,3093.8817 4219.7744,3093.8817 Q4218.4297,3093.8817 4217.7449,3094.9484 Q4217.0601,3096.015 4217.0601,3098.1151 Q4217.0601,3100.2069 4217.7449,3101.2736 Q4218.4297,3102.3402 4219.7744,3102.3402 Q4220.4053,3102.3402 4220.9988,3102.0705 Q4221.5923,3101.8007 4222.2231,3101.2196 Z " fill="#000000"/><text fill="#000000" font-family="sans-serif" font-size="12" lengthAdjust="spacing" textLength="112" x="4240.25" y="3102.3344">Qwen2ForCausalLM</text><line style="stroke:#A80036;stroke-width:1.5;" x1="4071" x2="4489" y1="3113.7992" y2="3113.7992"/><text fill="#000000" font-family="sans-serif" font-size="11" lengthAdjust="spacing" textLength="213" x="4090" y="3128.434">Qwen2自回归语言模型（面向任务的包装）</text><ellipse cx="4081" cy="3137.7543" fill="none" rx="3" ry="3" style="stroke:#038048;stroke-width:1.0;"/><text fill="#000000" font-family="sans-serif" font-size="11" lengthAdjust="spacing" textLength="189" x="4090" y="3141.3891">model &lt;torch.nn.Module&gt; 模型本体</text><ellipse cx="4081" cy="3150.7094" fill="none" rx="3" ry="3" style="stroke:#038048;stroke-width:1.0;"/><text fill="#000000" font-family="sans-serif" font-size="11" lengthAdjust="spacing" textLength="394" x="4090" y="3154.3441">lm_head &lt;PPMissingLayer&gt; hidden_states=&gt;logits（投射到vocab维度上）</text><ellipse cx="4081" cy="3163.6645" fill="none" rx="3" ry="3" style="stroke:#038048;stroke-width:1.0;"/><text fill="#000000" font-family="sans-serif" font-size="11" lengthAdjust="spacing" textLength="199" x="4090" y="3167.2992">logits_processor &lt;LogitsProcessor&gt;</text><line style="stroke:#A80036;stroke-width:1.5;" x1="4071" x2="4489" y1="3173.6195" y2="3173.6195"/><ellipse cx="4081" cy="3184.6195" fill="#84BE84" rx="3" ry="3" style="stroke:#038048;stroke-width:1.0;"/><text fill="#000000" font-family="sans-serif" font-size="11" lengthAdjust="spacing" textLength="223" x="4090" y="3188.2543">forward() 模型前向（=&gt;model.forward()）</text><ellipse cx="4081" cy="3197.5746" fill="#84BE84" rx="3" ry="3" style="stroke:#038048;stroke-width:1.0;"/><text fill="#000000" font-family="sans-serif" font-size="11" lengthAdjust="spacing" textLength="217" x="4090" y="3201.2094">compute_logits() hidden_states=&gt;logits</text><ellipse cx="4081" cy="3210.5297" fill="#84BE84" rx="3" ry="3" style="stroke:#038048;stroke-width:1.0;"/><text fill="#000000" font-family="sans-serif" font-size="11" lengthAdjust="spacing" textLength="279" x="4090" y="3214.1645">load_weights() 加载权重（=&gt;model.load_weights()）</text><!--MD5=[e70ab8c576823b3181c48bb729e70cc1]
+class Qwen2Model--><rect codeLine="393" fill="#FEFECE" filter="url(#fgm7bxr7obhn8)" height="112.7754" id="Qwen2Model" style="stroke:#A80036;stroke-width:1.5;" width="311" x="4152.5" y="3281.4792"/><ellipse cx="4266.25" cy="3297.4792" fill="#ADD1B2" rx="11" ry="11" style="stroke:#A80036;stroke-width:1.0;"/><path d="M4268.7231,3303.6223 Q4268.1421,3303.9211 4267.5029,3304.0705 Q4266.8638,3304.2199 4266.1582,3304.2199 Q4263.6514,3304.2199 4262.3315,3302.5681 Q4261.0117,3300.9162 4261.0117,3297.7951 Q4261.0117,3294.6657 4262.3315,3293.0139 Q4263.6514,3291.362 4266.1582,3291.362 Q4266.8638,3291.362 4267.5112,3291.5114 Q4268.1587,3291.6609 4268.7231,3291.9597 L4268.7231,3294.6823 Q4268.0923,3294.1013 4267.4988,3293.8315 Q4266.9053,3293.5617 4266.2744,3293.5617 Q4264.9297,3293.5617 4264.2449,3294.6284 Q4263.5601,3295.695 4263.5601,3297.7951 Q4263.5601,3299.8869 4264.2449,3300.9536 Q4264.9297,3302.0202 4266.2744,3302.0202 Q4266.9053,3302.0202 4267.4988,3301.7505 Q4268.0923,3301.4807 4268.7231,3300.8996 Z " fill="#000000"/><text fill="#000000" font-family="sans-serif" font-size="12" lengthAdjust="spacing" textLength="75" x="4286.75" y="3302.0144">Qwen2Model</text><line style="stroke:#A80036;stroke-width:1.5;" x1="4153.5" x2="4462.5" y1="3313.4792" y2="3313.4792"/><text fill="#000000" font-family="sans-serif" font-size="11" lengthAdjust="spacing" textLength="125" x="4172.5" y="3328.114">Qwen2模型（模型本体）</text><ellipse cx="4163.5" cy="3337.4343" fill="none" rx="3" ry="3" style="stroke:#038048;stroke-width:1.0;"/><text fill="#000000" font-family="sans-serif" font-size="11" lengthAdjust="spacing" textLength="266" x="4172.5" y="3341.0691">embed_tokens &lt;VocabParallelEmbedding&gt; 嵌入层</text><ellipse cx="4163.5" cy="3350.3894" fill="none" rx="3" ry="3" style="stroke:#038048;stroke-width:1.0;"/><text fill="#000000" font-family="sans-serif" font-size="11" lengthAdjust="spacing" textLength="160" x="4172.5" y="3354.0241">norm &lt;RMSNorm&gt; 归一化运算</text><line style="stroke:#A80036;stroke-width:1.5;" x1="4153.5" x2="4462.5" y1="3360.3445" y2="3360.3445"/><ellipse cx="4163.5" cy="3371.3445" fill="#84BE84" rx="3" ry="3" style="stroke:#038048;stroke-width:1.0;"/><text fill="#000000" font-family="sans-serif" font-size="11" lengthAdjust="spacing" textLength="97" x="4172.5" y="3374.9792">forward() 模型前向</text><ellipse cx="4163.5" cy="3384.2995" fill="#84BE84" rx="3" ry="3" style="stroke:#038048;stroke-width:1.0;"/><text fill="#000000" font-family="sans-serif" font-size="11" lengthAdjust="spacing" textLength="285" x="4172.5" y="3387.9343">load_weights() 加载权重（=&gt;param.weight_loader()）</text><!--MD5=[771baf543548ede683f6987821437568]
+class AttentionBackend--><rect codeLine="410" fill="#FEFECE" filter="url(#fgm7bxr7obhn8)" height="73.9102" id="AttentionBackend" style="stroke:#A80036;stroke-width:1.5;" width="260" x="4546" y="2664.0192"/><ellipse cx="4621.75" cy="2680.0192" fill="#A9DCDF" rx="11" ry="11" style="stroke:#A80036;stroke-width:1.0;"/><path d="M4621.6133,2675.3674 L4620.4595,2680.4391 L4622.7754,2680.4391 Z M4620.1191,2673.1262 L4623.1157,2673.1262 L4626.4609,2685.5192 L4624.0122,2685.5192 L4623.2485,2682.4562 L4619.9697,2682.4562 L4619.2227,2685.5192 L4616.7739,2685.5192 Z " fill="#000000"/><text fill="#000000" font-family="sans-serif" font-size="12" font-style="italic" lengthAdjust="spacing" textLength="100" x="4642.25" y="2684.5544">AttentionBackend</text><line style="stroke:#A80036;stroke-width:1.5;" x1="4547" x2="4805" y1="2696.0192" y2="2696.0192"/><text fill="#000000" font-family="sans-serif" font-size="11" lengthAdjust="spacing" textLength="110" x="4552" y="2710.654">注意力后端（抽象类）</text><line style="stroke:#A80036;stroke-width:1.5;" x1="4547" x2="4805" y1="2716.9743" y2="2716.9743"/><ellipse cx="4557" cy="2727.9743" fill="#84BE84" rx="3" ry="3" style="stroke:#038048;stroke-width:1.0;"/><text fill="#000000" font-family="sans-serif" font-size="11" lengthAdjust="spacing" textLength="234" x="4566" y="2731.6091">get_impl_cls() -&gt; &lt;AttentionImpl&gt; 工厂方法</text><!--MD5=[299df221d05bb39b5ecc8e7f5eac0bd2]
+class FlashAttentionBackend--><rect codeLine="415" fill="#FEFECE" filter="url(#fgm7bxr7obhn8)" height="60.9551" id="FlashAttentionBackend" style="stroke:#A80036;stroke-width:1.5;" width="161" x="4545.5" y="2818.4592"/><ellipse cx="4560.5" cy="2834.4592" fill="#ADD1B2" rx="11" ry="11" style="stroke:#A80036;stroke-width:1.0;"/><path d="M4562.9731,2840.6023 Q4562.3921,2840.9011 4561.7529,2841.0505 Q4561.1138,2841.1999 4560.4082,2841.1999 Q4557.9014,2841.1999 4556.5815,2839.5481 Q4555.2617,2837.8962 4555.2617,2834.7751 Q4555.2617,2831.6457 4556.5815,2829.9939 Q4557.9014,2828.342 4560.4082,2828.342 Q4561.1138,2828.342 4561.7612,2828.4914 Q4562.4087,2828.6409 4562.9731,2828.9397 L4562.9731,2831.6623 Q4562.3423,2831.0813 4561.7488,2830.8115 Q4561.1553,2830.5417 4560.5244,2830.5417 Q4559.1797,2830.5417 4558.4949,2831.6084 Q4557.8101,2832.675 4557.8101,2834.7751 Q4557.8101,2836.8669 4558.4949,2837.9336 Q4559.1797,2839.0002 4560.5244,2839.0002 Q4561.1553,2839.0002 4561.7488,2838.7305 Q4562.3423,2838.4607 4562.9731,2837.8796 Z " fill="#000000"/><text fill="#000000" font-family="sans-serif" font-size="12" lengthAdjust="spacing" textLength="129" x="4574.5" y="2838.9944">FlashAttentionBackend</text><line style="stroke:#A80036;stroke-width:1.5;" x1="4546.5" x2="4705.5" y1="2850.4592" y2="2850.4592"/><text fill="#000000" font-family="sans-serif" font-size="11" lengthAdjust="spacing" textLength="113" x="4551.5" y="2865.094">FA注意力后端（子类）</text><line style="stroke:#A80036;stroke-width:1.5;" x1="4546.5" x2="4705.5" y1="2871.4143" y2="2871.4143"/><!--MD5=[3eef37593bff8d49880289f7de6a909c]
+class AttentionImpl--><rect codeLine="419" fill="#FEFECE" filter="url(#fgm7bxr7obhn8)" height="73.9102" id="AttentionImpl" style="stroke:#A80036;stroke-width:1.5;" width="134" x="4741" y="2811.9792"/><ellipse cx="4767.7" cy="2827.9792" fill="#A9DCDF" rx="11" ry="11" style="stroke:#A80036;stroke-width:1.0;"/><path d="M4767.5633,2823.3274 L4766.4095,2828.3991 L4768.7254,2828.3991 Z M4766.0691,2821.0862 L4769.0657,2821.0862 L4772.4109,2833.4792 L4769.9622,2833.4792 L4769.1985,2830.4162 L4765.9197,2830.4162 L4765.1727,2833.4792 L4762.7239,2833.4792 Z " fill="#000000"/><text fill="#000000" font-family="sans-serif" font-size="12" font-style="italic" lengthAdjust="spacing" textLength="76" x="4784.3" y="2832.5144">AttentionImpl</text><line style="stroke:#A80036;stroke-width:1.5;" x1="4742" x2="4874" y1="2843.9792" y2="2843.9792"/><text fill="#000000" font-family="sans-serif" font-size="11" lengthAdjust="spacing" textLength="110" x="4747" y="2858.614">注意力实现（抽象类）</text><line style="stroke:#A80036;stroke-width:1.5;" x1="4742" x2="4874" y1="2864.9343" y2="2864.9343"/><ellipse cx="4752" cy="2875.9343" fill="#84BE84" rx="3" ry="3" style="stroke:#038048;stroke-width:1.0;"/><text fill="#000000" font-family="sans-serif" font-size="11" lengthAdjust="spacing" textLength="108" x="4761" y="2879.5691">forward() 注意力计算</text><!--MD5=[66bcc46504604d2feb15327cdeddb141]
+class FlashAttentionImpl--><rect codeLine="424" fill="#FEFECE" filter="url(#fgm7bxr7obhn8)" height="60.9551" id="FlashAttentionImpl" style="stroke:#A80036;stroke-width:1.5;" width="137" x="4737.5" y="2953.3692"/><ellipse cx="4752.5" cy="2969.3692" fill="#ADD1B2" rx="11" ry="11" style="stroke:#A80036;stroke-width:1.0;"/><path d="M4754.9731,2975.5123 Q4754.3921,2975.8111 4753.7529,2975.9605 Q4753.1138,2976.1099 4752.4082,2976.1099 Q4749.9014,2976.1099 4748.5815,2974.4581 Q4747.2617,2972.8062 4747.2617,2969.6851 Q4747.2617,2966.5557 4748.5815,2964.9039 Q4749.9014,2963.252 4752.4082,2963.252 Q4753.1138,2963.252 4753.7612,2963.4014 Q4754.4087,2963.5509 4754.9731,2963.8497 L4754.9731,2966.5723 Q4754.3423,2965.9913 4753.7488,2965.7215 Q4753.1553,2965.4517 4752.5244,2965.4517 Q4751.1797,2965.4517 4750.4949,2966.5184 Q4749.8101,2967.585 4749.8101,2969.6851 Q4749.8101,2971.7769 4750.4949,2972.8436 Q4751.1797,2973.9102 4752.5244,2973.9102 Q4753.1553,2973.9102 4753.7488,2973.6405 Q4754.3423,2973.3707 4754.9731,2972.7896 Z " fill="#000000"/><text fill="#000000" font-family="sans-serif" font-size="12" lengthAdjust="spacing" textLength="105" x="4766.5" y="2973.9044">FlashAttentionImpl</text><line style="stroke:#A80036;stroke-width:1.5;" x1="4738.5" x2="4873.5" y1="2985.3692" y2="2985.3692"/><text fill="#000000" font-family="sans-serif" font-size="11" lengthAdjust="spacing" textLength="113" x="4743.5" y="3000.004">FA注意力实现（子类）</text><line style="stroke:#A80036;stroke-width:1.5;" x1="4738.5" x2="4873.5" y1="3006.3243" y2="3006.3243"/><!--MD5=[6f124da5bc81385a8238cc5cad1b64eb]
+link AsyncLLMEngine to LLMEngine--><path codeLine="47" d="M263,400.1292 C263,447.5092 263,514.8192 263,560.1192 " fill="none" id="AsyncLLMEngine-to-LLMEngine" style="stroke:#A80036;stroke-width:1.0;stroke-dasharray:7.0,7.0;"/><polygon fill="#A80036" points="263,564.8492,267,555.8492,263,559.8492,259,555.8492,263,564.8492" style="stroke:#A80036;stroke-width:1.0;"/><!--MD5=[8a86ca93fc7f10efd3289ef1206fc3b6]
+link AsyncLLMEngine to AsyncLLM--><path codeLine="76" d="M344.6,400.1292 C402.73,439.8992 481.39,493.7092 544.32,536.7492 " fill="none" id="AsyncLLMEngine-to-AsyncLLM" style="stroke:#A80036;stroke-width:1.0;stroke-dasharray:7.0,7.0;"/><polygon fill="#A80036" points="548.34,539.4992,543.1897,531.1043,544.2198,536.6666,538.6575,537.6966,548.34,539.4992" style="stroke:#A80036;stroke-width:1.0;"/><text fill="#000000" font-family="sans-serif" font-size="13" lengthAdjust="spacing" textLength="235" x="411.46" y="443.2676">V0版本下启用V1架构（VLLM_USE_V1）</text><!--MD5=[ffa65e786e0a607e9a5b36592b42841a]
+reverse link EngineCoreClient to InprocClient--><path d="M918.9,909.4392 C910.78,923.8292 902.61,938.3092 895.55,950.7992 " fill="none" id="EngineCoreClient-backto-InprocClient" style="stroke:#A80036;stroke-width:1.0;stroke-dasharray:7.0,7.0;"/><polygon fill="none" points="912.79,906.0192,928.72,892.0492,924.98,912.8992,912.79,906.0192" style="stroke:#A80036;stroke-width:1.0;"/><!--MD5=[dd57f2668380c7c350e6d097b4c2c05c]
+reverse link EngineCoreClient to MPClient--><path d="M995.98,909.9192 C1002.62,924.1592 1009.27,938.4492 1015.03,950.7992 " fill="none" id="EngineCoreClient-backto-MPClient" style="stroke:#A80036;stroke-width:1.0;stroke-dasharray:7.0,7.0;"/><polygon fill="none" points="989.78,913.1792,987.67,892.0992,1002.47,907.2692,989.78,913.1792" style="stroke:#A80036;stroke-width:1.0;"/><!--MD5=[d48159241622159e824cb09380caef46]
+reverse link MPClient to SyncMPClient--><path d="M971.64,1039.0392 C952.81,1054.5792 932.42,1071.4192 914.94,1085.8392 " fill="none" id="MPClient-backto-SyncMPClient" style="stroke:#A80036;stroke-width:1.0;stroke-dasharray:7.0,7.0;"/><polygon fill="none" points="966.96,1033.8192,986.84,1026.4892,975.87,1044.6192,966.96,1033.8192" style="stroke:#A80036;stroke-width:1.0;"/><!--MD5=[c32114b78e72aeecf57c25c00edc84a1]
+reverse link MPClient to AsyncMPClient--><path d="M1039.75,1046.4592 C1041.56,1059.8192 1043.44,1073.6892 1045.09,1085.8392 " fill="none" id="MPClient-backto-AsyncMPClient" style="stroke:#A80036;stroke-width:1.0;stroke-dasharray:7.0,7.0;"/><polygon fill="none" points="1032.87,1047.7792,1037.12,1027.0292,1046.74,1045.9092,1032.87,1047.7792" style="stroke:#A80036;stroke-width:1.0;"/><!--MD5=[2e69a00ad17ba6f2e6f592d2e191c4cb]
+reverse link AsyncMPClient to DPAsyncMPClient--><path d="M985.19,1174.3492 C976.63,1182.1992 968.3,1190.5592 961,1199.0692 C931.27,1233.7492 905.11,1279.3792 888.77,1310.7292 " fill="none" id="AsyncMPClient-backto-DPAsyncMPClient" style="stroke:#A80036;stroke-width:1.0;"/><polygon fill="none" points="980.38,1169.2492,1000.05,1161.3792,989.58,1179.7992,980.38,1169.2492" style="stroke:#A80036;stroke-width:1.0;"/><!--MD5=[61a625959595b9a6e1c389c582026759]
+reverse link AsyncMPClient to DPLBAsyncMPClient--><path d="M1050.26,1181.8192 C1050.44,1222.5192 1050.68,1275.7792 1050.84,1310.6592 " fill="none" id="AsyncMPClient-backto-DPLBAsyncMPClient" style="stroke:#A80036;stroke-width:1.0;"/><polygon fill="none" points="1043.26,1181.9592,1050.17,1161.9292,1057.26,1181.8992,1043.26,1181.9592" style="stroke:#A80036;stroke-width:1.0;"/><!--MD5=[3455c195f5bd20d7991286dc744bb5eb]
+reverse link EngineCore to EngineCoreProc--><path d="M1624,1426.0692 C1624,1449.4492 1624,1474.4792 1624,1495.4992 " fill="none" id="EngineCore-backto-EngineCoreProc" style="stroke:#A80036;stroke-width:1.0;stroke-dasharray:7.0,7.0;"/><polygon fill="none" points="1617,1426.2992,1624,1406.2992,1631,1426.2992,1617,1426.2992" style="stroke:#A80036;stroke-width:1.0;"/><!--MD5=[684bcf3a7e498676914ebeea7528cb3d]
+reverse link EngineCoreProc to DPEngineCoreProc--><path d="M1624,1617.3492 C1624,1676.6992 1624,1759.1392 1624,1805.8892 " fill="none" id="EngineCoreProc-backto-DPEngineCoreProc" style="stroke:#A80036;stroke-width:1.0;stroke-dasharray:7.0,7.0;"/><polygon fill="none" points="1617,1617.3692,1624,1597.3692,1631,1617.3692,1617,1617.3692" style="stroke:#A80036;stroke-width:1.0;"/><!--MD5=[d29eed8beef4cb5258496feb7cab30f8]
+reverse link ExecutorBase to Executor--><path d="M2240,1432.4592 C2240,1458.9992 2240,1486.9792 2240,1508.3692 " fill="none" id="ExecutorBase-backto-Executor" style="stroke:#A80036;stroke-width:1.0;"/><polygon fill="none" points="2233,1432.6792,2240,1412.6792,2247,1432.6792,2233,1432.6792" style="stroke:#A80036;stroke-width:1.0;"/><!--MD5=[e665d6e51cdfb2c1cc62f306f7e84cdb]
+reverse link WorkerWrapperBase to RayWorkerWrapper--><path d="M3070,1921.1792 C3070,1956.4692 3070,1996.6092 3070,2024.8492 " fill="none" id="WorkerWrapperBase-backto-RayWorkerWrapper" style="stroke:#A80036;stroke-width:1.0;stroke-dasharray:7.0,7.0;"/><polygon fill="none" points="3063,1921.2192,3070,1901.2192,3077,1921.2192,3063,1921.2192" style="stroke:#A80036;stroke-width:1.0;"/><!--MD5=[f9b3df0f1d728744c1210c955dd71a9d]
+reverse link WorkerBase to Worker--><path d="M3472.45,2135.1292 C3478.89,2142.5992 3485.18,2150.1892 3491,2157.6492 C3504.85,2175.4092 3518.74,2196.5792 3529.22,2213.3992 " fill="none" id="WorkerBase-backto-Worker" style="stroke:#A80036;stroke-width:1.0;stroke-dasharray:7.0,7.0;"/><polygon fill="none" points="3467.26,2139.8292,3459.25,2120.2192,3477.75,2130.5492,3467.26,2139.8292" style="stroke:#A80036;stroke-width:1.0;"/><!--MD5=[d634c970ff4dd8e167c22303663c1eff]
+reverse link WorkerBase to NPUWorker--><path d="M3396.76,2139.8792 C3394.31,2165.7592 3391.72,2193.1392 3389.83,2213.1992 " fill="none" id="WorkerBase-backto-NPUWorker" style="stroke:#A80036;stroke-width:1.0;stroke-dasharray:7.0,7.0;"/><polygon fill="none" points="3389.77,2139.4392,3398.62,2120.1892,3403.7,2140.7592,3389.77,2139.4392" style="stroke:#A80036;stroke-width:1.0;"/><!--MD5=[8179342885158074ac1845ecdd20677a]
+reverse link ModelRunnerBase to GPUModelRunner--><path d="M3801.14,2309.2192 C3802.52,2321.6292 3803.99,2334.8792 3805.46,2348.0292 " fill="none" id="ModelRunnerBase-backto-GPUModelRunner" style="stroke:#A80036;stroke-width:1.0;stroke-dasharray:7.0,7.0;"/><polygon fill="none" points="3794.2,2310.1392,3798.94,2289.4792,3808.11,2308.5892,3794.2,2310.1392" style="stroke:#A80036;stroke-width:1.0;"/><!--MD5=[3ef719d778f9d8d1bf3ea806d189023b]
+reverse link GPUModelRunner to NPUModelRunner--><path d="M3767.56,2559.2392 C3750.3,2600.0292 3732.27,2642.6192 3720.64,2670.1192 " fill="none" id="GPUModelRunner-backto-NPUModelRunner" style="stroke:#A80036;stroke-width:1.0;stroke-dasharray:7.0,7.0;"/><polygon fill="none" points="3761.11,2556.5192,3775.35,2540.8292,3774,2561.9792,3761.11,2556.5192" style="stroke:#A80036;stroke-width:1.0;"/><!--MD5=[be350a1b8a39f1672ba12370d712e523]
+reverse link AttentionBackend to FlashAttentionBackend--><path d="M4656.56,2758.7092 C4649.59,2779.0592 4642.01,2801.1892 4636.15,2818.3092 " fill="none" id="AttentionBackend-backto-FlashAttentionBackend" style="stroke:#A80036;stroke-width:1.0;stroke-dasharray:7.0,7.0;"/><polygon fill="none" points="4649.92,2756.5192,4663.02,2739.8592,4663.16,2761.0492,4649.92,2756.5192" style="stroke:#A80036;stroke-width:1.0;"/><!--MD5=[9a449d15760ac1b530466e14330740e8]
+reverse link AttentionImpl to FlashAttentionImpl--><path d="M4807.13,2907.6892 C4806.89,2923.4292 4806.65,2939.8292 4806.44,2953.2892 " fill="none" id="AttentionImpl-backto-FlashAttentionImpl" style="stroke:#A80036;stroke-width:1.0;stroke-dasharray:7.0,7.0;"/><polygon fill="none" points="4800.13,2907.6592,4807.43,2887.7692,4814.13,2907.8692,4800.13,2907.6592" style="stroke:#A80036;stroke-width:1.0;"/><!--MD5=[0fe948858b29e9a0ad9696c623dac10b]
+reverse link Executor to MultiprocExecutor--><path codeLine="434" d="M2210.38,1601.7592 C2180.86,1656.5892 2135.94,1740.0192 2107.55,1792.7592 " fill="none" id="Executor-backto-MultiprocExecutor" style="stroke:#A80036;stroke-width:1.0;"/><polygon fill="none" points="2204.14,1598.5892,2219.79,1584.2992,2216.47,1605.2292,2204.14,1598.5892" style="stroke:#A80036;stroke-width:1.0;"/><!--MD5=[0bad81251fe37fd926d8f6adf81f98d1]
+reverse link Executor to RayDistributedExecutor--><path codeLine="435" d="M2269.87,1601.5492 C2295.25,1648.0992 2331.94,1715.3892 2360.06,1766.9692 " fill="none" id="Executor-backto-RayDistributedExecutor" style="stroke:#A80036;stroke-width:1.0;"/><polygon fill="none" points="2263.89,1605.2092,2260.47,1584.2992,2276.19,1598.5092,2263.89,1605.2092" style="stroke:#A80036;stroke-width:1.0;"/><!--MD5=[abd9c1619a59e8b65f546ef2208c7864]
+reverse link Executor to UniProcExecutor--><path codeLine="436" d="M2139.37,1592.9692 C2089.56,1619.3992 2031.04,1656.1692 1988,1700.6692 C1958.39,1731.2792 1935.88,1774.9692 1922.39,1805.6592 " fill="none" id="Executor-backto-UniProcExecutor" style="stroke:#A80036;stroke-width:1.0;"/><polygon fill="none" points="2136.01,1586.8292,2156.99,1583.8692,2142.43,1599.2692,2136.01,1586.8292" style="stroke:#A80036;stroke-width:1.0;"/><!--MD5=[0df1240103bd84a304240513dd418967]
+reverse link Executor to ExecutorWithExternalLauncher--><path codeLine="437" d="M2393.64,1588.4292 C2468.7,1613.4192 2557.75,1650.2692 2628,1700.6692 C2668.02,1729.3792 2703.07,1774.2792 2724.79,1805.7592 " fill="none" id="Executor-backto-ExecutorWithExternalLauncher" style="stroke:#A80036;stroke-width:1.0;"/><polygon fill="none" points="2391.67,1595.1492,2374.81,1582.3192,2395.99,1581.8392,2391.67,1595.1492" style="stroke:#A80036;stroke-width:1.0;"/><!--MD5=[1f523f1599e070281e1a9621862067d8]
+reverse link LLM to LLMEngine--><path codeLine="440" d="M88.46,202.4892 C82.89,215.9492 78.04,230.0892 75,243.9292 C60.13,311.5492 50.23,335.0492 75,399.6992 C101.21,468.1292 161.25,528.2392 206.48,566.2892 " fill="none" id="LLM-backto-LLMEngine" style="stroke:#A80036;stroke-width:1.0;"/><polygon fill="#A80036" points="93.62,190.6892,87.55,194.5821,88.8088,201.6825,94.8788,197.7896,93.62,190.6892" style="stroke:#A80036;stroke-width:1.0;"/><text fill="#000000" font-family="sans-serif" font-size="13" lengthAdjust="spacing" textLength="52" x="76" y="348.3776">同步引擎</text><!--MD5=[6b6766923fc03ecc70cc19678b37d461]
+reverse link LLM to AsyncLLMEngine--><path codeLine="441" d="M175.31,201.4492 C192.67,229.3292 212.08,260.5092 228.21,286.4292 " fill="none" id="LLM-backto-AsyncLLMEngine" style="stroke:#A80036;stroke-width:1.0;"/><polygon fill="#A80036" points="168.56,190.6092,168.3379,197.8169,174.9058,200.7941,175.1278,193.5864,168.56,190.6092" style="stroke:#A80036;stroke-width:1.0;"/><text fill="#000000" font-family="sans-serif" font-size="13" lengthAdjust="spacing" textLength="52" x="197" y="232.4976">异步引擎</text><!--MD5=[b1452371fc7726ab1c20c0fc076bf214]
+reverse link AsyncLLM to Processor--><path codeLine="443" d="M610.28,692.6192 C592.93,728.2692 573.45,768.2792 559.75,796.4092 " fill="none" id="AsyncLLM-backto-Processor" style="stroke:#A80036;stroke-width:1.0;"/><polygon fill="#A80036" points="615.91,681.0692,609.6898,684.7174,610.665,691.8623,616.8852,688.2141,615.91,681.0692" style="stroke:#A80036;stroke-width:1.0;"/><text fill="#000000" font-family="sans-serif" font-size="13" lengthAdjust="spacing" textLength="52" x="600.24" y="723.0476">输入处理</text><!--MD5=[59d942a89180c853cb34a5035ab1d2bd]
+reverse link AsyncLLM to OutputProcessor--><path codeLine="444" d="M668.23,693.5592 C676.05,728.9692 684.79,768.5292 690.95,796.4092 " fill="none" id="AsyncLLM-backto-OutputProcessor" style="stroke:#A80036;stroke-width:1.0;"/><polygon fill="#A80036" points="665.49,681.1892,662.8772,687.9103,668.0764,692.9072,670.6892,686.1861,665.49,681.1892" style="stroke:#A80036;stroke-width:1.0;"/><text fill="#000000" font-family="sans-serif" font-size="13" lengthAdjust="spacing" textLength="52" x="675.5" y="723.0476">输出处理</text><!--MD5=[b843ccff0047346423da3d1c2726a58b]
+reverse link AsyncLLM to EngineCoreClient--><path codeLine="445" d="M758,688.0792 C799.1,717.3892 845.08,750.1892 882.88,777.1492 " fill="none" id="AsyncLLM-backto-EngineCoreClient" style="stroke:#A80036;stroke-width:1.0;"/><polygon fill="#A80036" points="747.5,680.5892,750.0652,687.3286,757.2728,687.5528,754.7076,680.8134,747.5,680.5892" style="stroke:#A80036;stroke-width:1.0;"/><text fill="#000000" font-family="sans-serif" font-size="13" lengthAdjust="spacing" textLength="143" x="806.5" y="723.0476">与后台进程（引擎）通信</text><!--MD5=[bb6bef8320a52aebf1e231d987983501]
+reverse link EngineCore to Executor--><path codeLine="446" d="M1803.82,1406.0992 C1907.74,1439.1392 2035.36,1479.7092 2125.64,1508.3992 " fill="none" id="EngineCore-backto-Executor" style="stroke:#A80036;stroke-width:1.0;"/><polygon fill="#A80036" points="1791.74,1402.2592,1796.2498,1407.8861,1803.1784,1405.8873,1798.6686,1400.2605,1791.74,1402.2592" style="stroke:#A80036;stroke-width:1.0;"/><text fill="#000000" font-family="sans-serif" font-size="13" lengthAdjust="spacing" textLength="61" x="1951.47" y="1454.3676">call执行器</text><!--MD5=[ac47ae957030f40a4a9f11a41327325f]
+reverse link Executor to WorkerWrapperBase--><path codeLine="447" d="M2387.46,1567.4092 C2517.58,1589.2292 2710.22,1630.4292 2866,1700.6692 C2915.1,1722.8092 2964.89,1757.0392 3002.99,1786.2692 " fill="none" id="Executor-backto-WorkerWrapperBase" style="stroke:#A80036;stroke-width:1.0;"/><polygon fill="#A80036" points="2374.98,1565.3492,2380.2497,1570.2717,2386.8203,1567.3006,2381.5506,1562.3782,2374.98,1565.3492" style="stroke:#A80036;stroke-width:1.0;"/><text fill="#000000" font-family="sans-serif" font-size="13" lengthAdjust="spacing" textLength="69" x="2835.19" y="1689.2376">管理worker</text><!--MD5=[4b9a0ffde67453e5cb70df3664a5ec1d]
+reverse link EngineCore to Scheduler--><path codeLine="448" d="M1565.37,1414.5092 C1547.04,1431.2192 1525.64,1447.3792 1503,1457.7992 C1478.16,1469.2392 1467.53,1456.0192 1442,1465.7992 C1415.99,1475.7692 1390.15,1492.7192 1369.56,1508.3592 " fill="none" id="EngineCore-backto-Scheduler" style="stroke:#A80036;stroke-width:1.0;"/><polygon fill="#A80036" points="1574.69,1405.6892,1567.5821,1406.905,1565.9706,1413.9337,1573.0785,1412.7179,1574.69,1405.6892" style="stroke:#A80036;stroke-width:1.0;"/><text fill="#000000" font-family="sans-serif" font-size="13" lengthAdjust="spacing" textLength="61" x="1530.86" y="1454.3676">call调度器</text><!--MD5=[50ebf427ca1fc682e2842795b56b6cb4]
+reverse link Scheduler to KVCacheManager--><path codeLine="449" d="M1327,1597.3792 C1327,1659.2292 1327,1761.8292 1327,1812.2392 " fill="none" id="Scheduler-backto-KVCacheManager" style="stroke:#A80036;stroke-width:1.0;"/><polygon fill="#A80036" points="1327,1584.4792,1323,1590.4792,1327,1596.4792,1331,1590.4792,1327,1584.4792" style="stroke:#A80036;stroke-width:1.0;"/><text fill="#000000" font-family="sans-serif" font-size="13" lengthAdjust="spacing" textLength="84" x="1328" y="1689.2376">管理KV Cache</text><!--MD5=[37894ff85b7d7c864b209ef96ced0914]
+reverse link RayDistributedExecutor to RayWorkerWrapper--><path codeLine="450" d="M2537.75,1926.1292 C2566.84,1941.2592 2597.88,1955.7692 2628,1966.8792 C2734.94,2006.2992 2862.82,2031.3692 2953.45,2045.6892 " fill="none" id="RayDistributedExecutor-backto-RayWorkerWrapper" style="stroke:#A80036;stroke-width:1.0;"/><polygon fill="#A80036" points="2526.31,1920.0792,2529.7484,1926.4178,2536.9219,1925.6818,2533.4834,1919.3432,2526.31,1920.0792" style="stroke:#A80036;stroke-width:1.0;"/><!--MD5=[92ad4fd188c1a88b67b3d309bc2f853c]
+reverse link WorkerWrapperBase to WorkerBase--><path codeLine="451" d="M3165.84,1906.3792 C3213.85,1937.6092 3271.52,1975.1092 3318.08,2005.3892 " fill="none" id="WorkerWrapperBase-backto-WorkerBase" style="stroke:#A80036;stroke-width:1.0;"/><polygon fill="#A80036" points="3155.12,1899.4092,3157.9664,1906.0348,3165.1771,1905.9556,3162.3307,1899.33,3155.12,1899.4092" style="stroke:#A80036;stroke-width:1.0;"/><!--MD5=[a3bec0f46c7fb899a44becdf8c4e0ea4]
+reverse link WorkerBase to ModelRunnerBase--><path codeLine="452" d="M3538.14,2125.1092 C3591.88,2149.8892 3652.47,2177.8292 3701.2,2200.2992 " fill="none" id="WorkerBase-backto-ModelRunnerBase" style="stroke:#A80036;stroke-width:1.0;"/><polygon fill="#A80036" points="3526.37,2119.6892,3530.1429,2125.8345,3537.2667,2124.7154,3533.4937,2118.5701,3526.37,2119.6892" style="stroke:#A80036;stroke-width:1.0;"/><!--MD5=[4df5c089c9427fa18dd687d6733c6273]
+reverse link Worker to GPUModelRunner--><path codeLine="453" d="M3597.97,2282.5392 C3623.42,2301.2392 3655.47,2324.7992 3687.11,2348.0492 " fill="none" id="Worker-backto-GPUModelRunner" style="stroke:#A80036;stroke-width:1.0;"/><polygon fill="#A80036" points="3587.62,2274.9392,3590.0842,2281.7162,3597.2876,2282.0482,3594.8235,2275.2711,3587.62,2274.9392" style="stroke:#A80036;stroke-width:1.0;"/><!--MD5=[d60970c03f9cc2c7dbf733a04c665959]
+reverse link GPUModelRunner to CUDAGraphRunner--><path codeLine="454" d="M3843.2,2553.2292 C3854.71,2599.1192 3867.07,2648.3992 3874.13,2676.5792 " fill="none" id="GPUModelRunner-backto-CUDAGraphRunner" style="stroke:#A80036;stroke-width:1.0;"/><polygon fill="#A80036" points="3840.11,2540.9092,3837.6883,2547.7015,3843.0266,2552.5494,3845.4484,2545.7571,3840.11,2540.9092" style="stroke:#A80036;stroke-width:1.0;"/><!--MD5=[df4134d610e33d1e44e0fb37d79d10c6]
+reverse link NPUWorker to NPUModelRunner--><path codeLine="455" d="M3416.32,2286.6292 C3480.3,2377.2992 3631.17,2591.0892 3686.86,2670.0192 " fill="none" id="NPUWorker-backto-NPUModelRunner" style="stroke:#A80036;stroke-width:1.0;"/><polygon fill="#A80036" points="3408.93,2276.1692,3409.1146,2283.378,3415.8398,2285.9801,3415.6552,2278.7714,3408.93,2276.1692" style="stroke:#A80036;stroke-width:1.0;"/><!--MD5=[7b4b509d6d85dd4f2f4c7e8d2aeef20d]
+reverse link GPUModelRunner to AttentionBackend--><path codeLine="456" d="M4004.84,2459.1692 C4147.27,2475.2092 4344.95,2508.6892 4506,2578.0192 C4554.88,2599.0692 4603.48,2635.9592 4636.13,2663.6792 " fill="none" id="GPUModelRunner-backto-AttentionBackend" style="stroke:#A80036;stroke-width:1.0;"/><polygon fill="#A80036" points="3992.3,2457.7892,3997.8244,2462.424,4004.2274,2459.1072,3998.703,2454.4724,3992.3,2457.7892" style="stroke:#A80036;stroke-width:1.0;"/><!--MD5=[6abf6647ad59a5c52ff96a9711534b44]
+link GPUModelRunner to BaseModelLoader--><path codeLine="457" d="M3990.79,2454.8292 C4252.59,2471.8492 4732.71,2511.1492 4891,2578.0192 C4934.78,2596.5192 4976.29,2631.4392 5004.83,2659.1892 " fill="none" id="GPUModelRunner-to-BaseModelLoader" style="stroke:#A80036;stroke-width:1.0;stroke-dasharray:7.0,7.0;"/><polygon fill="#A80036" points="5008.22,2662.5192,5004.5918,2653.363,5004.6489,2659.0196,4998.9924,2659.0767,5008.22,2662.5192" style="stroke:#A80036;stroke-width:1.0;"/><!--MD5=[8236055aad96d2158e7c6ffbcb1a7c8f]
+link BaseModelLoader to initialize_model--><path codeLine="458" d="M5012.88,2663.8092 C4982.08,2629.0192 4930.74,2579.3792 4873.5,2558.5192 C4839.47,2546.1192 4580.58,2543.7592 4547.5,2558.5192 C4497.06,2581.0292 4460.06,2636.4092 4440.87,2671.1192 " fill="none" id="BaseModelLoader-to-initialize_model" style="stroke:#A80036;stroke-width:1.0;stroke-dasharray:7.0,7.0;"/><polygon fill="#A80036" points="4438.67,2675.1692,4446.4913,2669.1836,4441.0643,2670.7797,4439.4681,2665.3528,4438.67,2675.1692" style="stroke:#A80036;stroke-width:1.0;"/><!--MD5=[5e6ea6884156adad6918b49fbaf18ef5]
+link initialize_model to get_model_architecture--><path codeLine="459" d="M4413.79,2725.4292 C4400.55,2750.8592 4379.4,2791.4692 4365.12,2818.8992 " fill="none" id="initialize_model-to-get_model_architecture" style="stroke:#A80036;stroke-width:1.0;stroke-dasharray:7.0,7.0;"/><polygon fill="#A80036" points="4362.88,2823.1992,4370.5779,2817.0558,4365.1845,2818.762,4363.4783,2813.3686,4362.88,2823.1992" style="stroke:#A80036;stroke-width:1.0;"/><!--MD5=[86fc55f0e95e4b78f147a32985fa09ab]
+link get_model_architecture to ModelRegistry--><path codeLine="460" d="M4342.59,2873.3892 C4336.73,2891.9192 4328.41,2918.2592 4321.39,2940.4592 " fill="none" id="get_model_architecture-to-ModelRegistry" style="stroke:#A80036;stroke-width:1.0;stroke-dasharray:7.0,7.0;"/><polygon fill="#A80036" points="4319.91,2945.1592,4326.4514,2937.7965,4321.4266,2940.3948,4318.8283,2935.3699,4319.91,2945.1592" style="stroke:#A80036;stroke-width:1.0;"/><!--MD5=[d584ec0c8382721236d4db604df209db]
+link ModelRegistry to Qwen2ForCausalLM--><path codeLine="461" d="M4301.86,3021.1192 C4299.17,3036.9992 4295.9,3056.2592 4292.73,3074.9992 " fill="none" id="ModelRegistry-to-Qwen2ForCausalLM" style="stroke:#A80036;stroke-width:1.0;stroke-dasharray:7.0,7.0;"/><polygon fill="#A80036" points="4291.91,3079.8392,4297.3699,3071.6423,4292.7528,3074.9108,4289.4843,3070.2937,4291.91,3079.8392" style="stroke:#A80036;stroke-width:1.0;"/><!--MD5=[56af077630785b26530a993f9ee6d2f0]
+link Qwen2ForCausalLM to Qwen2Model--><path codeLine="462" d="M4290.43,3220.9292 C4293.1,3238.5592 4295.96,3257.4192 4298.58,3274.6992 " fill="none" id="Qwen2ForCausalLM-to-Qwen2Model" style="stroke:#A80036;stroke-width:1.0;stroke-dasharray:7.0,7.0;"/><polygon fill="#A80036" points="4299.3,3279.4892,4301.918,3269.9947,4298.5569,3274.5447,4294.0068,3271.1836,4299.3,3279.4892" style="stroke:#A80036;stroke-width:1.0;"/><!--MD5=[5cdafe17fa1ee3b550f2aa6c88a0af49]
+reverse link AttentionBackend to AttentionImpl--><path codeLine="463" d="M4718.57,2749.0492 C4736.94,2769.3592 4758.1,2792.7592 4775.22,2811.6892 " fill="none" id="AttentionBackend-backto-AttentionImpl" style="stroke:#A80036;stroke-width:1.0;"/><polygon fill="#A80036" points="4709.98,2739.5592,4711.0352,2746.6927,4718.0258,2748.4623,4716.9706,2741.3289,4709.98,2739.5592" style="stroke:#A80036;stroke-width:1.0;"/><!--MD5=[b4e4a6a053558c31206e0d65959b6424]
+link Qwen2Model to AutoWeightsLoader--><path codeLine="464" d="M4463.56,3332.1692 C4695.5,3320.8692 5105,3282.4592 5105,3152.1392 C5105,2847.9292 5105,2847.9292 5105,2847.9292 C5105,2818.8992 5161.19,2778.8492 5213.08,2748.0392 " fill="none" id="Qwen2Model-to-AutoWeightsLoader" style="stroke:#A80036;stroke-width:1.0;stroke-dasharray:7.0,7.0;"/><polygon fill="#A80036" points="5217.11,2745.6692,5207.3271,2746.8074,5212.8062,2748.2143,5211.3993,2753.6934,5217.11,2745.6692" style="stroke:#A80036;stroke-width:1.0;"/><!--MD5=[2b6e51667c48ceee279f5b82904fb8a6]
+link DPCoordinator to EngineCore--><path codeLine="467" d="M1120.48,1498.0292 C1148.32,1477.8092 1182.92,1455.4692 1217,1440.7992 C1290.94,1408.9792 1377.38,1387.4792 1451.53,1373.3292 " fill="none" id="DPCoordinator-to-EngineCore" style="stroke:#A80036;stroke-width:1.0;"/><polygon fill="#A80036" points="1456.27,1372.4392,1446.6838,1370.1798,1451.3569,1373.3676,1448.1692,1378.0407,1456.27,1372.4392" style="stroke:#A80036;stroke-width:1.0;"/><text fill="#000000" font-family="sans-serif" font-size="13" lengthAdjust="spacing" textLength="179" x="1218" y="1454.3676">推理请求（基于ZMQ进行IPC）</text><!--MD5=[ba26eb2cb213cb12029436216db27059]
+link EngineCore to DPCoordinator--><path codeLine="468" d="M1512.62,1404.7592 C1460.52,1430.6492 1408.43,1456.1492 1402,1457.7992 C1330.47,1476.2192 1307.8,1448.4592 1236,1465.7992 C1197.9,1475.0092 1157.9,1492.5392 1125.87,1508.7492 " fill="none" id="EngineCore-to-DPCoordinator" style="stroke:#A80036;stroke-width:1.0;"/><polygon fill="#A80036" points="1121.74,1510.8592,1131.575,1510.3366,1126.1949,1508.5889,1127.9426,1503.2088,1121.74,1510.8592" style="stroke:#A80036;stroke-width:1.0;"/><text fill="#000000" font-family="sans-serif" font-size="13" lengthAdjust="spacing" textLength="52" x="1435.85" y="1454.3676">负载统计</text><!--MD5=[3cd2afe149ece31d3b3de7039c7a3a5b]
+link DPAsyncMPClient to DPCoordinator--><path codeLine="469" d="M906.48,1385.3092 C935.49,1415.0592 976.93,1457.5392 1009.74,1491.1792 " fill="none" id="DPAsyncMPClient-to-DPCoordinator" style="stroke:#A80036;stroke-width:1.0;"/><polygon fill="#A80036" points="1013.05,1494.5692,1009.6075,1485.3416,1009.5504,1490.9982,1003.8938,1490.941,1013.05,1494.5692" style="stroke:#A80036;stroke-width:1.0;"/><text fill="#000000" font-family="sans-serif" font-size="13" lengthAdjust="spacing" textLength="52" x="973.23" y="1454.3676">订阅统计</text><!--MD5=[d284822791f8b4e18621cac4c927e6e5]
+link DPLBAsyncMPClient to DPCoordinator--><path codeLine="470" d="M1053.04,1385.3092 C1054.69,1414.5692 1057.02,1456.1592 1058.9,1489.5292 " fill="none" id="DPLBAsyncMPClient-to-DPCoordinator" style="stroke:#A80036;stroke-width:1.0;"/><polygon fill="#A80036" points="1059.16,1494.1392,1062.6385,1484.9251,1058.8739,1489.1474,1054.6516,1485.3828,1059.16,1494.1392" style="stroke:#A80036;stroke-width:1.0;"/><text fill="#000000" font-family="sans-serif" font-size="13" lengthAdjust="spacing" textLength="52" x="1057.83" y="1454.3676">订阅统计</text><rect fill="#DDDDDD" height="75.9531" rx="5" ry="5" style="stroke:#000000;stroke-width:1.0;" width="348" x="5114" y="3477.2592"/><text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacing" textLength="274" x="5120" y="3495.7944">单进程 | InprocClient | EngineCore同进程</text><text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacing" textLength="252" x="5120" y="3512.2827">单引擎 | AsyncMPClient | 单实例多进程</text><text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacing" textLength="290" x="5120" y="3528.7709">多引擎-外部LB | DPAsyncMPClient | K8s部署</text><text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacing" textLength="336" x="5120" y="3545.2592">多引擎-内部LB | DPLBAsyncMPClient | 本机负载均衡</text><!--MD5=[a26a1e023eeff0ae4a46e04ccb449463]
+@startuml vLLM宏观架构
+
+  title vLLM整体架构
+
+  legend right
+  单进程 | InprocClient | EngineCore同进程
+  单引擎 | AsyncMPClient | 单实例多进程
+  多引擎-外部LB | DPAsyncMPClient | K8s部署
+  多引擎-内部LB | DPLBAsyncMPClient | 本机负载均衡
+  endlegend
+
+rectangle "V0架构" {
+  skinparam rectangle {
+    'BorderStyle dashed
+    BorderColor #888888
+    BackgroundColor transparent
+  }
+
+  class LLM {
+      对外编程接口
+      +generate() 生成
+      +chat() 对话
+			+classify() 分类
+			+score() 评分
+      +embed() 向量化
+  }
+
+	rectangle "V0架构engine层" {
+  skinparam rectangle {
+    BorderStyle dashed
+    BorderColor #888888
+    BackgroundColor transparent
+  }
+
+	  class LLMEngine {
+	      引擎层（同步模式，V0架构）
+	      +add_request() 提交推理请求（request）
+	      +step() 单步推理
+	  }
+	
+	  class AsyncLLMEngine {
+				引擎层（异步模式，V0架构）
+				包装LLMEngine
+				+add_request() 提交推理请求（request）
+				+run_engine_loop() 引擎处理循环
+				+step_async() 单步推理
+	  }
+		AsyncLLMEngine ..> LLMEngine
+	
+	}
+
+}
+
+rectangle "host前台进程" {
+  skinparam rectangle {
+    'BorderStyle dashed
+    BorderColor #888888
+    BackgroundColor transparent
+  }
+
+	rectangle "serving层（推理前端）" {
+	  skinparam rectangle {
+	    BorderStyle dashed
+	    BorderColor #888888
+	    BackgroundColor transparent
+	  }
+
+	  class AsyncLLM {
+	      异步serving服务端（V1架构）
+				AsyncLLM/EngineCore分别作为前台/后台
+				实现了serving/engine原生异步
+	      +add_request() 提交推理请求（request）
+	      +generate() 推理
+	      +abort_request() 终止推理请求
+				+output_handler() 处理返回的结果（response）
+	  }
+		AsyncLLMEngine ..> AsyncLLM: V0版本下启用V1架构（VLLM_USE_V1）
+	
+		rectangle "engine层（EngineCore客户端）" {
+		  skinparam rectangle {
+		    BorderStyle dashed
+		    BorderColor #888888
+		    BackgroundColor transparent
+		  }
+	
+		  abstract EngineCoreClient {
+					通信客户端（抽象类），访问推理后端EngineCore
+					+make_client() 工厂方法（Inproc/SyncMPC/AsyncMPC...）
+		      +send_request()
+		      +get_output()
+		      +shutdown()
+				
+		  }
+		
+		  class InprocClient implements EngineCoreClient {
+		      同进程客户端（子类）
+					TODO
+		  }
+		
+		  class MPClient implements EngineCoreClient {
+		      多进程客户端（子类）
+					TODO
+		  }
+	
+			class SyncMPClient implements MPClient {
+					同步多进程客户端（子类）
+					TODO
+			}
+		
+		  class AsyncMPClient implements MPClient {
+		      异步多进程客户端（子类）
+					TODO
+		  }
+		
+		  class DPAsyncMPClient extends AsyncMPClient{
+		      DP异步客户端(外部LB子类)
+					TODO
+		  }
+		
+		  class DPLBAsyncMPClient extends AsyncMPClient {
+		      DP异步客户端(内部LB子类)
+					TODO
+		  }
+		
+		  class DPCoordinator {
+		      DP协调器进程
+		      收集负载统计
+		      广播同步信号
+					TODO
+		  }
+	
+		}
+	
+	  class Processor {
+	      请求处理器
+	      +process_inputs()
+	  }
+	
+	  class OutputProcessor {
+	      输出处理器
+	      +process_outputs()
+	  }
+	}
+}
+
+rectangle "host后台进程" {
+	skinparam rectangle {
+		BorderStyle dashed
+		BorderColor #888888
+		BackgroundColor transparent
+	}
+
+	rectangle "engine层（EngineCore服务端）" {
+		skinparam rectangle {
+			BorderStyle dashed
+			BorderColor #888888
+			BackgroundColor transparent
+		}
+	
+	  class EngineCore {
+	      推理引擎（基类）
+				接收serving组装的推理请求
+				+run_engine_core() 拉起后台进程（ZMQ/多DP）
+	      +add_request()
+	      +step() 推理后端单步推理（schedule=>execute=>output）
+	  }
+	
+		class EngineCoreProc implements EngineCore {
+				ZMQ推理后端进程（子类）
+				+input_queue 请求队列（request）
+				+output_queue 结果队列（response）
+				+run_busy_loop() 接受和处理推理请求
+		}
+	
+		class DPEngineCoreProc implements EngineCoreProc {
+				多DP推理后端进程（子类）
+				+run_busy_loop() 接受和处理推理请求
+		}
+
+	}
+
+	rectangle "execute层" {
+		skinparam rectangle {
+			BorderStyle dashed
+			BorderColor #888888
+			BackgroundColor transparent
+		}
+
+		abstract ExecutorBase {
+			执行器（抽象类，V0架构）
+			管理多加速器worker，闭环推理执行
+			+collective_rpc() RPC调用worker进行执行
+			+execute_model() 执行推理
+			+wake_up() 唤醒（加载权重+KvCache）
+			+sleep() 休眠（卸载权重+KvCache）
+		}
+
+	  abstract Executor extends ExecutorBase {
+	      执行器（抽象类，V1架构）
+				+get_class() 工厂方法（uni/mp/ray/external）
+	  }
+	
+		class UniProcExecutor {
+				单进程执行器（子类）
+				TODO
+		}
+	
+	  class MultiprocExecutor {
+	      MP多进程执行器（子类）
+				（基于MP实现多进程）
+				（基于MQ实现进程间通信）
+				TODO
+	  }
+	
+	  class RayDistributedExecutor {
+	      Ray分布式执行器（子类）
+				+workers <RayWorkerWrapper>
+				+pp_tp_workers <RayWorkerWrapper>: worker组（按PP阶段分成多个TP组）
+				+tp_driver_workers: 每个TP组的master
+				+non_driver_workers: 每个TP组的slave
+				+execute_model(): 执行推理
+				+_run_workers(): 基于ray让worker执行start_worker_execution_loop()
+				+_driver_execute_model(): 基于ray让master执行execute_model()
+	  }
+		'RayDistributedExecutor *- - RayWorkerWrapper
+	
+		class ExecutorWithExternalLauncher {
+				外部执行器（子类）
+				TODO
+		}
+
+	}
+
+	rectangle "scheduler层" {
+		skinparam rectangle {
+			BorderStyle dashed
+			BorderColor #888888
+			BackgroundColor transparent
+		}
+
+	  class Scheduler {
+	      调度器
+	      +schedule() 调度推理请求
+	  }
+	
+	  class KVCacheManager {
+	      KV Cache管理（虚线管理）
+	  }
+
+	}
+
+}
+
+rectangle "device工作进程" {
+		skinparam rectangle {
+			'BorderStyle dashed
+			BorderColor #888888
+			BackgroundColor transparent
+		}
+
+	rectangle "worker层" {
+		skinparam rectangle {
+				BorderStyle dashed
+				BorderColor #888888
+				BackgroundColor transparent
+			}
+
+		abstract WorkerWrapperBase {
+				worker包装（抽象类）
+				用于worker的lazy_init
+				+workers <WorkerBase>
+				+init_worker() 初始化worker
+				+execute_method() 
+		}
+
+		class RayWorkerWrapper implements WorkerWrapperBase {
+				子类
+				+execute_model_ray() 单worker执行推理
+		}
+
+		abstract WorkerBase {
+	      工作进程（抽象类）
+				+model_runner <ModelRunnerBase> 模型前向
+				+init_device() 初始化设备
+				+load_model() 加载模型和权重（=>model_runner.load_model()）
+	      +execute_model() 单worker执行推理
+	  }
+
+	  class Worker implements WorkerBase {
+	      GPU工作进程
+	  }
+	
+	  class NPUWorker implements WorkerBase {
+	      NPU工作进程（vLLM-Ascend）
+	  }
+	
+	}
+
+	rectangle "runner层" {
+		skinparam rectangle {
+			BorderStyle dashed
+			BorderColor #888888
+			BackgroundColor transparent
+		}
+
+		abstract ModelRunnerBase {
+				模型运行时（抽象类）
+				+prepare_model_input() 准备模型输入（input)
+				+execute_model() 模型前向（forward）
+		}
+
+		class GPUModelRunner implements ModelRunnerBase {
+				GPU模型运行时（子类）
+				+graph_runner <CUDAGraphRunner> 图运行时
+				+cudagraph_batch_sizes <List[Int]> 要捕获的batch_size
+				+graph_memory_pool 捕获的图
+				+model <torch.nn.Module> PyTorch模型实例
+				+drafter <xxProposer> 草稿模型
+				+attn_backend <AttentionBackend> 注意力后端
+				+sampler 随机数采样器
+				+load_model() 加载模型和权重
+				+capture_model() 捕获model在预设batch_size下的CUDAGraph
+				+execute_model() 模型运行（forward）
+		}
+
+		class NPUModelRunner implements GPUModelRunner {
+				NPU模型运行时（子类）
+		}
+
+		rectangle "graph_runner层" {
+			skinparam rectangle {
+				BorderStyle dashed
+				BorderColor #888888
+				BackgroundColor transparent
+			}
+
+			class CUDAGraphRunner
+
+		}
+
+	}
+
+	rectangle "loader层" {
+			skinparam rectangle {
+				BorderStyle dashed
+				BorderColor #888888
+				BackgroundColor transparent
+			}
+
+			abstract BaseModelLoader {
+				权重加载（抽象类）
+				+load_model() 加载模型和权重
+			}
+
+			class AutoWeightsLoader {
+				为module递归加载权重
+				+module <torch.nn.Module> 要加载权重的模块
+				+load_weights() 加载权重到module
+			}
+	}
+
+	rectangle "model层" {
+		skinparam rectangle {
+				BorderStyle dashed
+				BorderColor #888888
+				BackgroundColor transparent
+		}
+
+	rectangle "模型仓" {
+		skinparam rectangle {
+				BorderStyle dashed
+				BorderColor #888888
+				BackgroundColor transparent
+		}
+
+		class initialize_model
+	  class get_model_architecture
+
+		class ModelRegistry {
+			模型架构注册表
+			+resolve_model_cls() => torch.nn.Module 匹配模型架构
+		}
+
+		class Qwen2ForCausalLM {
+			Qwen2自回归语言模型（面向任务的包装）
+			+model <torch.nn.Module> 模型本体
+			+lm_head <PPMissingLayer> hidden_states=>logits（投射到vocab维度上）
+			+logits_processor <LogitsProcessor>
+			+forward() 模型前向（=>model.forward()）
+			+compute_logits() hidden_states=>logits
+			+load_weights() 加载权重（=>model.load_weights()）
+		}
+
+		class Qwen2Model {
+			Qwen2模型（模型本体）
+			+embed_tokens <VocabParallelEmbedding> 嵌入层
+			+norm <RMSNorm> 归一化运算
+			+forward() 模型前向
+			+load_weights() 加载权重（=>param.weight_loader()）
+		}
+
+	}
+
+	rectangle "注意力后端" {
+		skinparam rectangle {
+				BorderStyle dashed
+				BorderColor #888888
+				BackgroundColor transparent
+		}
+		
+		abstract AttentionBackend {
+			注意力后端（抽象类）
+			+get_impl_cls() -> <AttentionImpl> 工厂方法
+	  }
+
+		class FlashAttentionBackend implements AttentionBackend {
+			FA注意力后端（子类）
+		}
+
+		abstract AttentionImpl {
+			注意力实现（抽象类）
+			+forward() 注意力计算
+		}
+
+		class FlashAttentionImpl implements AttentionImpl {
+			FA注意力实现（子类）
+		}
+	}
+		
+	}
+
+}
+
+  ' 继承关系
+  Executor <|- - MultiprocExecutor
+  Executor <|- - RayDistributedExecutor
+	Executor <|- - UniProcExecutor
+	Executor <|- - ExecutorWithExternalLauncher
+
+  ' 关联关系
+  LLM *- - LLMEngine : 同步引擎
+  LLM *- - AsyncLLMEngine : 异步引擎
+  'LLM *- - AsyncLLM : V1引擎
+  AsyncLLM *- - Processor : 输入处理
+  AsyncLLM *- - OutputProcessor : 输出处理
+  AsyncLLM *- - EngineCoreClient : 与后台进程（引擎）通信
+  EngineCore *- - Executor : call执行器
+  Executor *- - WorkerWrapperBase : 管理worker
+  EngineCore *- - Scheduler : call调度器
+  Scheduler *- - KVCacheManager : 管理KV Cache
+	RayDistributedExecutor *- - RayWorkerWrapper
+	WorkerWrapperBase *- - WorkerBase
+	WorkerBase *- - ModelRunnerBase
+	Worker *- - GPUModelRunner
+	GPUModelRunner *- - CUDAGraphRunner
+	NPUWorker *- - NPUModelRunner
+	GPUModelRunner *- - AttentionBackend
+	GPUModelRunner ..> BaseModelLoader
+	BaseModelLoader ..> initialize_model
+	initialize_model ..> get_model_architecture
+	get_model_architecture ..> ModelRegistry
+	ModelRegistry ..> Qwen2ForCausalLM
+	Qwen2ForCausalLM ..> Qwen2Model
+	AttentionBackend *- - AttentionImpl
+	Qwen2Model ..> AutoWeightsLoader
+
+  ' DP通信
+  DPCoordinator - -> EngineCore : 推理请求（基于ZMQ进行IPC）
+  EngineCore - -> DPCoordinator : 负载统计
+  DPAsyncMPClient - -> DPCoordinator : 订阅统计
+  DPLBAsyncMPClient - -> DPCoordinator : 订阅统计
+
+  @enduml
+
+@startuml vLLM宏观架构
+
+  title vLLM整体架构
+
+  legend right
+  单进程 | InprocClient | EngineCore同进程
+  单引擎 | AsyncMPClient | 单实例多进程
+  多引擎-外部LB | DPAsyncMPClient | K8s部署
+  多引擎-内部LB | DPLBAsyncMPClient | 本机负载均衡
+  endlegend
+
+rectangle "V0架构" {
+  skinparam rectangle {
+    BorderColor #888888
+    BackgroundColor transparent
+  }
+
+  class LLM {
+      对外编程接口
+      +generate() 生成
+      +chat() 对话
+			+classify() 分类
+			+score() 评分
+      +embed() 向量化
+  }
+
+	rectangle "V0架构engine层" {
+  skinparam rectangle {
+    BorderStyle dashed
+    BorderColor #888888
+    BackgroundColor transparent
+  }
+
+	  class LLMEngine {
+	      引擎层（同步模式，V0架构）
+	      +add_request() 提交推理请求（request）
+	      +step() 单步推理
+	  }
+	
+	  class AsyncLLMEngine {
+				引擎层（异步模式，V0架构）
+				包装LLMEngine
+				+add_request() 提交推理请求（request）
+				+run_engine_loop() 引擎处理循环
+				+step_async() 单步推理
+	  }
+		AsyncLLMEngine ..> LLMEngine
+	
+	}
+
+}
+
+rectangle "host前台进程" {
+  skinparam rectangle {
+    BorderColor #888888
+    BackgroundColor transparent
+  }
+
+	rectangle "serving层（推理前端）" {
+	  skinparam rectangle {
+	    BorderStyle dashed
+	    BorderColor #888888
+	    BackgroundColor transparent
+	  }
+
+	  class AsyncLLM {
+	      异步serving服务端（V1架构）
+				AsyncLLM/EngineCore分别作为前台/后台
+				实现了serving/engine原生异步
+	      +add_request() 提交推理请求（request）
+	      +generate() 推理
+	      +abort_request() 终止推理请求
+				+output_handler() 处理返回的结果（response）
+	  }
+		AsyncLLMEngine ..> AsyncLLM: V0版本下启用V1架构（VLLM_USE_V1）
+	
+		rectangle "engine层（EngineCore客户端）" {
+		  skinparam rectangle {
+		    BorderStyle dashed
+		    BorderColor #888888
+		    BackgroundColor transparent
+		  }
+	
+		  abstract EngineCoreClient {
+					通信客户端（抽象类），访问推理后端EngineCore
+					+make_client() 工厂方法（Inproc/SyncMPC/AsyncMPC...）
+		      +send_request()
+		      +get_output()
+		      +shutdown()
+				
+		  }
+		
+		  class InprocClient implements EngineCoreClient {
+		      同进程客户端（子类）
+					TODO
+		  }
+		
+		  class MPClient implements EngineCoreClient {
+		      多进程客户端（子类）
+					TODO
+		  }
+	
+			class SyncMPClient implements MPClient {
+					同步多进程客户端（子类）
+					TODO
+			}
+		
+		  class AsyncMPClient implements MPClient {
+		      异步多进程客户端（子类）
+					TODO
+		  }
+		
+		  class DPAsyncMPClient extends AsyncMPClient{
+		      DP异步客户端(外部LB子类)
+					TODO
+		  }
+		
+		  class DPLBAsyncMPClient extends AsyncMPClient {
+		      DP异步客户端(内部LB子类)
+					TODO
+		  }
+		
+		  class DPCoordinator {
+		      DP协调器进程
+		      收集负载统计
+		      广播同步信号
+					TODO
+		  }
+	
+		}
+	
+	  class Processor {
+	      请求处理器
+	      +process_inputs()
+	  }
+	
+	  class OutputProcessor {
+	      输出处理器
+	      +process_outputs()
+	  }
+	}
+}
+
+rectangle "host后台进程" {
+	skinparam rectangle {
+		BorderStyle dashed
+		BorderColor #888888
+		BackgroundColor transparent
+	}
+
+	rectangle "engine层（EngineCore服务端）" {
+		skinparam rectangle {
+			BorderStyle dashed
+			BorderColor #888888
+			BackgroundColor transparent
+		}
+	
+	  class EngineCore {
+	      推理引擎（基类）
+				接收serving组装的推理请求
+				+run_engine_core() 拉起后台进程（ZMQ/多DP）
+	      +add_request()
+	      +step() 推理后端单步推理（schedule=>execute=>output）
+	  }
+	
+		class EngineCoreProc implements EngineCore {
+				ZMQ推理后端进程（子类）
+				+input_queue 请求队列（request）
+				+output_queue 结果队列（response）
+				+run_busy_loop() 接受和处理推理请求
+		}
+	
+		class DPEngineCoreProc implements EngineCoreProc {
+				多DP推理后端进程（子类）
+				+run_busy_loop() 接受和处理推理请求
+		}
+
+	}
+
+	rectangle "execute层" {
+		skinparam rectangle {
+			BorderStyle dashed
+			BorderColor #888888
+			BackgroundColor transparent
+		}
+
+		abstract ExecutorBase {
+			执行器（抽象类，V0架构）
+			管理多加速器worker，闭环推理执行
+			+collective_rpc() RPC调用worker进行执行
+			+execute_model() 执行推理
+			+wake_up() 唤醒（加载权重+KvCache）
+			+sleep() 休眠（卸载权重+KvCache）
+		}
+
+	  abstract Executor extends ExecutorBase {
+	      执行器（抽象类，V1架构）
+				+get_class() 工厂方法（uni/mp/ray/external）
+	  }
+	
+		class UniProcExecutor {
+				单进程执行器（子类）
+				TODO
+		}
+	
+	  class MultiprocExecutor {
+	      MP多进程执行器（子类）
+				（基于MP实现多进程）
+				（基于MQ实现进程间通信）
+				TODO
+	  }
+	
+	  class RayDistributedExecutor {
+	      Ray分布式执行器（子类）
+				+workers <RayWorkerWrapper>
+				+pp_tp_workers <RayWorkerWrapper>: worker组（按PP阶段分成多个TP组）
+				+tp_driver_workers: 每个TP组的master
+				+non_driver_workers: 每个TP组的slave
+				+execute_model(): 执行推理
+				+_run_workers(): 基于ray让worker执行start_worker_execution_loop()
+				+_driver_execute_model(): 基于ray让master执行execute_model()
+	  }
+	
+		class ExecutorWithExternalLauncher {
+				外部执行器（子类）
+				TODO
+		}
+
+	}
+
+	rectangle "scheduler层" {
+		skinparam rectangle {
+			BorderStyle dashed
+			BorderColor #888888
+			BackgroundColor transparent
+		}
+
+	  class Scheduler {
+	      调度器
+	      +schedule() 调度推理请求
+	  }
+	
+	  class KVCacheManager {
+	      KV Cache管理（虚线管理）
+	  }
+
+	}
+
+}
+
+rectangle "device工作进程" {
+		skinparam rectangle {
+			BorderColor #888888
+			BackgroundColor transparent
+		}
+
+	rectangle "worker层" {
+		skinparam rectangle {
+				BorderStyle dashed
+				BorderColor #888888
+				BackgroundColor transparent
+			}
+
+		abstract WorkerWrapperBase {
+				worker包装（抽象类）
+				用于worker的lazy_init
+				+workers <WorkerBase>
+				+init_worker() 初始化worker
+				+execute_method() 
+		}
+
+		class RayWorkerWrapper implements WorkerWrapperBase {
+				子类
+				+execute_model_ray() 单worker执行推理
+		}
+
+		abstract WorkerBase {
+	      工作进程（抽象类）
+				+model_runner <ModelRunnerBase> 模型前向
+				+init_device() 初始化设备
+				+load_model() 加载模型和权重（=>model_runner.load_model()）
+	      +execute_model() 单worker执行推理
+	  }
+
+	  class Worker implements WorkerBase {
+	      GPU工作进程
+	  }
+	
+	  class NPUWorker implements WorkerBase {
+	      NPU工作进程（vLLM-Ascend）
+	  }
+	
+	}
+
+	rectangle "runner层" {
+		skinparam rectangle {
+			BorderStyle dashed
+			BorderColor #888888
+			BackgroundColor transparent
+		}
+
+		abstract ModelRunnerBase {
+				模型运行时（抽象类）
+				+prepare_model_input() 准备模型输入（input)
+				+execute_model() 模型前向（forward）
+		}
+
+		class GPUModelRunner implements ModelRunnerBase {
+				GPU模型运行时（子类）
+				+graph_runner <CUDAGraphRunner> 图运行时
+				+cudagraph_batch_sizes <List[Int]> 要捕获的batch_size
+				+graph_memory_pool 捕获的图
+				+model <torch.nn.Module> PyTorch模型实例
+				+drafter <xxProposer> 草稿模型
+				+attn_backend <AttentionBackend> 注意力后端
+				+sampler 随机数采样器
+				+load_model() 加载模型和权重
+				+capture_model() 捕获model在预设batch_size下的CUDAGraph
+				+execute_model() 模型运行（forward）
+		}
+
+		class NPUModelRunner implements GPUModelRunner {
+				NPU模型运行时（子类）
+		}
+
+		rectangle "graph_runner层" {
+			skinparam rectangle {
+				BorderStyle dashed
+				BorderColor #888888
+				BackgroundColor transparent
+			}
+
+			class CUDAGraphRunner
+
+		}
+
+	}
+
+	rectangle "loader层" {
+			skinparam rectangle {
+				BorderStyle dashed
+				BorderColor #888888
+				BackgroundColor transparent
+			}
+
+			abstract BaseModelLoader {
+				权重加载（抽象类）
+				+load_model() 加载模型和权重
+			}
+
+			class AutoWeightsLoader {
+				为module递归加载权重
+				+module <torch.nn.Module> 要加载权重的模块
+				+load_weights() 加载权重到module
+			}
+	}
+
+	rectangle "model层" {
+		skinparam rectangle {
+				BorderStyle dashed
+				BorderColor #888888
+				BackgroundColor transparent
+		}
+
+	rectangle "模型仓" {
+		skinparam rectangle {
+				BorderStyle dashed
+				BorderColor #888888
+				BackgroundColor transparent
+		}
+
+		class initialize_model
+	  class get_model_architecture
+
+		class ModelRegistry {
+			模型架构注册表
+			+resolve_model_cls() => torch.nn.Module 匹配模型架构
+		}
+
+		class Qwen2ForCausalLM {
+			Qwen2自回归语言模型（面向任务的包装）
+			+model <torch.nn.Module> 模型本体
+			+lm_head <PPMissingLayer> hidden_states=>logits（投射到vocab维度上）
+			+logits_processor <LogitsProcessor>
+			+forward() 模型前向（=>model.forward()）
+			+compute_logits() hidden_states=>logits
+			+load_weights() 加载权重（=>model.load_weights()）
+		}
+
+		class Qwen2Model {
+			Qwen2模型（模型本体）
+			+embed_tokens <VocabParallelEmbedding> 嵌入层
+			+norm <RMSNorm> 归一化运算
+			+forward() 模型前向
+			+load_weights() 加载权重（=>param.weight_loader()）
+		}
+
+	}
+
+	rectangle "注意力后端" {
+		skinparam rectangle {
+				BorderStyle dashed
+				BorderColor #888888
+				BackgroundColor transparent
+		}
+		
+		abstract AttentionBackend {
+			注意力后端（抽象类）
+			+get_impl_cls() -> <AttentionImpl> 工厂方法
+	  }
+
+		class FlashAttentionBackend implements AttentionBackend {
+			FA注意力后端（子类）
+		}
+
+		abstract AttentionImpl {
+			注意力实现（抽象类）
+			+forward() 注意力计算
+		}
+
+		class FlashAttentionImpl implements AttentionImpl {
+			FA注意力实现（子类）
+		}
+	}
+		
+	}
+
+}
+
+  Executor <|- - MultiprocExecutor
+  Executor <|- - RayDistributedExecutor
+	Executor <|- - UniProcExecutor
+	Executor <|- - ExecutorWithExternalLauncher
+
+  LLM *- - LLMEngine : 同步引擎
+  LLM *- - AsyncLLMEngine : 异步引擎
+  AsyncLLM *- - Processor : 输入处理
+  AsyncLLM *- - OutputProcessor : 输出处理
+  AsyncLLM *- - EngineCoreClient : 与后台进程（引擎）通信
+  EngineCore *- - Executor : call执行器
+  Executor *- - WorkerWrapperBase : 管理worker
+  EngineCore *- - Scheduler : call调度器
+  Scheduler *- - KVCacheManager : 管理KV Cache
+	RayDistributedExecutor *- - RayWorkerWrapper
+	WorkerWrapperBase *- - WorkerBase
+	WorkerBase *- - ModelRunnerBase
+	Worker *- - GPUModelRunner
+	GPUModelRunner *- - CUDAGraphRunner
+	NPUWorker *- - NPUModelRunner
+	GPUModelRunner *- - AttentionBackend
+	GPUModelRunner ..> BaseModelLoader
+	BaseModelLoader ..> initialize_model
+	initialize_model ..> get_model_architecture
+	get_model_architecture ..> ModelRegistry
+	ModelRegistry ..> Qwen2ForCausalLM
+	Qwen2ForCausalLM ..> Qwen2Model
+	AttentionBackend *- - AttentionImpl
+	Qwen2Model ..> AutoWeightsLoader
+
+  DPCoordinator - -> EngineCore : 推理请求（基于ZMQ进行IPC）
+  EngineCore - -> DPCoordinator : 负载统计
+  DPAsyncMPClient - -> DPCoordinator : 订阅统计
+  DPLBAsyncMPClient - -> DPCoordinator : 订阅统计
+
+  @enduml
+
+PlantUML version 1.2021.00(Sun Jan 10 18:25:05 CST 2021)
+(MIT source distribution)
+Java Runtime: Java(TM) SE Runtime Environment
+JVM: Java HotSpot(TM) 64-Bit Server VM
+Default Encoding: UTF-8
+Language: zh
+Country: CN
+--></g></svg>

@@ -1,0 +1,375 @@
+@startuml Qwen3 MoE Architecture Class Diagram
+
+' Qwen3 MoE (Mixture of Experts) 模型架构类图
+' 该图展示了 Qwen3 MoE 在 transformers 库中的实现结构
+'
+' 主要组件说明:
+' - Qwen3MoeConfig: 模型配置类，定义所有超参数
+' - Qwen3MoePreTrainedModel: 预训练模型基类
+' - Qwen3MoeModel: 基础模型类，包含嵌入层、解码器层和归一化
+' - Qwen3MoeForCausalLM: 因果语言模型，支持文本生成
+' - Qwen3MoeDecoderLayer: 解码器层，包含注意力机制和 MLP/MoE 块
+' - Qwen3MoeAttention: 多头注意力机制，支持旋转位置编码和查询/键归一化
+' - Qwen3MoeSparseMoeBlock: MoE 块，包含路由器和多个专家
+' - Qwen3MoeExperts: 专家集合，使用 3D 张量存储权重
+' - Qwen3MoeTopKRouter: Top-K 路由器，负责专家选择
+' - Qwen3MoeMLP: 标准 MLP 层
+' - Qwen3MoeRMSNorm: RMS 归一化层
+' - Qwen3MoeRotaryEmbedding: 旋转位置编码
+
+skinparam backgroundColor #FEFEFE
+skinparam class {
+    BackgroundColor #FFFFFF
+    BorderColor #000000
+    BorderThickness 1
+    FontSize 10
+}
+
+package "transformers.models.qwen3_moe" as transformers {
+
+    class Qwen3MoeConfig {
+        +vocab_size: int = 151936
+        +hidden_size: int = 2048
+        +intermediate_size: int = 6144
+        +num_hidden_layers: int = 24
+        +num_attention_heads: int = 32
+        +num_key_value_heads: int = 4
+        +max_position_embeddings: int = 32768
+        +rms_norm_eps: float = 1e-6
+        +attention_bias: bool = false
+        +attention_dropout: float = 0.0
+        +sliding_window: int = 4096
+        +decoder_sparse_step: int = 1
+        +moe_intermediate_size: int = 768
+        +num_experts: int = 128
+        +num_experts_per_tok: int = 8
+        +norm_topk_prob: bool = false
+        +output_router_logits: bool = false
+        +router_aux_loss_coef: float = 0.001
+        +mlp_only_layers: List[int] = []
+        +rope_parameters: RopeParameters
+        +hidden_act: str = "silu"
+    }
+
+    class Qwen3MoePreTrainedModel {
+        所有模型的基类
+        +config: Qwen3MoeConfig
+        +base_model_prefix: str = "model"
+        +supports_gradient_checkpointing: bool = true
+        +_no_split_modules: List[str] = ["Qwen3MoeDecoderLayer"]
+        +_supports_flash_attn: bool = true
+        +_supports_sdpa: bool = true
+        +_supports_flex_attn: bool = true
+        +_can_compile_fullgraph: bool = true
+
+        +_init_weights(module)
+    }
+
+    class Qwen3MoeModel {
+        核心模型架构
+        +config: Qwen3MoeConfig
+        +padding_idx: int
+        +vocab_size: int
+        +embed_tokens: nn.Embedding【基于torch：支持】
+        +layers: nn.ModuleList[Qwen3MoeDecoderLayer]
+        +norm: Qwen3MoeRMSNorm【可以使用自定义RMSNorm算子，或者使用qwen3_moe的实现】
+        +rotary_emb: Qwen3MoeRotaryEmbedding【可以使用自定义实现，或者使用qwen3_moe的实现】
+        +gradient_checkpointing: bool = false
+
+        +forward(input_ids, attention_mask, position_ids, past_key_values, inputs_embeds, use_cache, **kwargs)
+        +post_init()
+    }
+
+    package "面向不同任务进行包装" <<Rectangle>> #line.dashed {
+        class Qwen3MoeForCausalLM {
+            自回归语言模型
+            +_tied_weights_keys: List[str] = ["lm_head.weight": "model.embed_tokens.weight"]
+            +_tp_plan: dict
+            +_pp_plan: dict
+            +model: Qwen3MoeModel
+            +vocab_size: int
+            +lm_head: nn.Linear 【基于torch：支持】
+            +router_aux_loss_coef: float
+            +num_experts: int
+            +num_experts_per_tok: int
+
+            +forward(input_ids, attention_mask, position_ids, past_key_values, inputs_embeds, labels, use_cache, output_router_logits, cache_position, logits_to_keep, **kwargs)
+            +loss_function(logits, labels, vocab_size, **kwargs)
+            +can_return_tuple: bool = true
+        }
+
+        class Qwen3MoeForSequenceClassification {
+            +model: Qwen3MoeModel
+            +num_labels: int
+            +score: nn.Linear
+            +forward(...)
+        }
+
+        class Qwen3MoeForTokenClassification {
+            +model: Qwen3MoeModel
+            +num_labels: int
+            +classifier: nn.Linear
+            +dropout: nn.Dropout
+            +forward(...)
+        }
+
+        class Qwen3MoeForQuestionAnswering {
+            +model: Qwen3MoeModel
+            +num_labels: int
+            +qa_outputs: nn.Linear
+            +forward(...)
+        }
+    }
+
+    class Qwen3MoeDecoderLayer {
+        模型层
+        +self_attn: Qwen3MoeAttention
+        +mlp: Qwen3MoeMLP | Qwen3MoeSparseMoeBlock
+        +input_layernorm: Qwen3MoeRMSNorm
+        +post_attention_layernorm: Qwen3MoeRMSNorm
+        +hidden_size: int
+        +config: Qwen3MoeConfig
+
+        +forward(hidden_states, attention_mask, position_ids, past_key_values, use_cache, cache_position, position_embeddings, **kwargs)
+    }
+
+    class Qwen3MoeAttention {
+        GQA层
+        +config: Qwen3MoeConfig
+        +layer_idx: int
+        +head_dim: int
+        +num_key_value_groups: int
+        +scaling: float
+        +attention_dropout: float
+        +is_causal: bool = true
+        +q_proj: nn.Linear
+        +k_proj: nn.Linear
+        +v_proj: nn.Linear
+        +o_proj: nn.Linear
+        +q_norm: Qwen3MoeRMSNorm
+        +k_norm: Qwen3MoeRMSNorm
+        +sliding_window: int
+
+        +forward(hidden_states, position_embeddings, attention_mask, ...) GQA前向
+        +attention_interface() => eager模式实现GQA【基于torch：支持】
+        +ALL_ATTENTION_FUNCTIONS() => FlashAttention/PageAttention等加速实现【是否支持？】
+    }
+
+    class Qwen3MoeSparseMoeBlock {
+        MoE层【不支持EP，必须改用megatron/sophon的MoE】
+        +config: Qwen3MoeConfig
+        +experts: nn.ModuleList[Qwen3MoeMLP]
+        +gate: nn.Linear
+
+        +forward(hidden_states)
+    }
+
+    class Qwen3MoeMLP {
+        MLP层
+        +config: Qwen3MoeConfig
+        +hidden_size: int
+        +intermediate_size: int
+        +gate_proj: nn.Linear
+        +up_proj: nn.Linear
+        +down_proj: nn.Linear
+        +act_fn: Callable【得看config具体用的哪个激活函数；transformers都提供了算子，得看torch_npu是否支持】
+
+        +forward(x)
+    }
+
+    class Qwen3MoeRMSNorm {
+        RMSNorm【跟标准RMSNorm、sophon的RMSNorm是否有区别？】
+        +weight: nn.Parameter
+        +variance_epsilon: float
+
+        +forward(hidden_states)
+        +extra_repr()
+    }
+
+    class Qwen3MoeRotaryEmbedding {
+        RoPE【跟标准RoPE、sophon的RoPE是否有区别？】
+        +max_seq_len_cached: int
+        +original_max_seq_len: int
+        +config: Qwen3MoeConfig
+        +rope_type: str
+        +attention_scaling: float
+        +inv_freq: torch.Tensor
+        +original_inv_freq: torch.Tensor
+
+        +forward(x, position_ids)
+        +compute_default_rope_parameters(config, device, seq_len)
+    }
+
+    class load_balancing_loss_func << (F,#FF7700) >> {
+        MoE专家负载均衡loss【基于torch：支持】
+        +gate_logits: Tensor
+        +num_experts: int
+        +top_k: int
+        +attention_mask: Tensor
+        +__call__(...)
+    }
+
+    class apply_rotary_pos_emb << (F,#FF7700) >> {
+        旋转位置编码应用【基于torch：支持】
+        +q: Tensor
+        +k: Tensor
+        +cos: Tensor
+        +sin: Tensor
+        +position_ids: Tensor
+        +__call__(...)
+    }
+
+    class eager_attention_forward << (F,#FF7700) >> {
+        eager模式的GQA计算【基于torch：支持】
+        +query: Tensor
+        +key: Tensor
+        +value: Tensor
+        +attention_mask: Tensor
+        +scaling: float
+        +dropout: float
+        +__call__(...)
+    }
+
+    ' 继承关系
+    Qwen3MoePreTrainedModel <|-- Qwen3MoeModel
+    Qwen3MoePreTrainedModel <|-- Qwen3MoeForCausalLM
+    Qwen3MoePreTrainedModel <|-- Qwen3MoeForSequenceClassification
+    Qwen3MoePreTrainedModel <|-- Qwen3MoeForTokenClassification
+    Qwen3MoePreTrainedModel <|-- Qwen3MoeForQuestionAnswering
+
+    ' 组合关系
+    Qwen3MoeForCausalLM *-- Qwen3MoeModel
+    Qwen3MoeForCausalLM *-- nn.Linear : lm_head
+
+    Qwen3MoeForSequenceClassification *-- Qwen3MoeModel
+    Qwen3MoeForSequenceClassification *-- nn.Linear : score
+
+    Qwen3MoeForTokenClassification *-- Qwen3MoeModel
+    Qwen3MoeForTokenClassification *-- nn.Linear : classifier
+
+    Qwen3MoeForQuestionAnswering *-- Qwen3MoeModel
+    Qwen3MoeForQuestionAnswering *-- nn.Linear : qa_outputs
+
+    Qwen3MoeModel *-- nn.Embedding : embed_tokens
+    Qwen3MoeModel *-- "*" Qwen3MoeDecoderLayer : layers
+    Qwen3MoeModel *-- Qwen3MoeRMSNorm : norm
+    Qwen3MoeModel *-- Qwen3MoeRotaryEmbedding : rotary_emb
+
+    Qwen3MoeDecoderLayer *-- Qwen3MoeAttention : self_attn
+    Qwen3MoeDecoderLayer *-- Qwen3MoeMLP : mlp (for standard layers)
+    Qwen3MoeDecoderLayer *-- Qwen3MoeSparseMoeBlock : mlp (for MoE layers)
+    Qwen3MoeDecoderLayer *-- Qwen3MoeRMSNorm : input_layernorm
+    Qwen3MoeDecoderLayer *-- Qwen3MoeRMSNorm : post_attention_layernorm
+
+    Qwen3MoeAttention *-- nn.Linear : q_proj
+    Qwen3MoeAttention *-- nn.Linear : k_proj
+    Qwen3MoeAttention *-- nn.Linear : v_proj
+    Qwen3MoeAttention *-- nn.Linear : o_proj
+    Qwen3MoeAttention *-- Qwen3MoeRMSNorm : q_norm
+    Qwen3MoeAttention *-- Qwen3MoeRMSNorm : k_norm
+
+    Qwen3MoeSparseMoeBlock *-- "*" Qwen3MoeMLP : experts
+    Qwen3MoeSparseMoeBlock *-- nn.Linear : gate
+
+    Qwen3MoeMLP *-- nn.Linear : gate_proj
+    Qwen3MoeMLP *-- nn.Linear : up_proj
+    Qwen3MoeMLP *-- nn.Linear : down_proj
+
+    ' 依赖关系
+    Qwen3MoePreTrainedModel --> Qwen3MoeConfig : config
+    Qwen3MoeModel --> Qwen3MoeConfig : config
+    Qwen3MoeDecoderLayer --> Qwen3MoeConfig : config
+    Qwen3MoeAttention --> Qwen3MoeConfig : config
+    Qwen3MoeSparseMoeBlock --> Qwen3MoeConfig : config
+    Qwen3MoeMLP --> Qwen3MoeConfig : config
+    Qwen3MoeRMSNorm --> Qwen3MoeConfig : config (eps)
+    Qwen3MoeRotaryEmbedding --> Qwen3MoeConfig : config
+
+    Qwen3MoeForCausalLM ..> load_balancing_loss_func : uses
+    Qwen3MoeAttention ..> apply_rotary_pos_emb : uses
+    Qwen3MoeAttention ..> eager_attention_forward : uses
+}
+
+' 外部依赖包
+package "torch.nn" as torch_nn {
+    class nn.Module {
+        +forward(*args, **kwargs)
+    }
+
+    class nn.Linear {
+        +in_features: int
+        +out_features: int
+        +bias: bool
+    }
+
+    class nn.Embedding {
+        +num_embeddings: int
+        +embedding_dim: int
+        +padding_idx: int
+    }
+
+    class nn.Parameter {
+        +data: torch.Tensor
+    }
+
+    class nn.ModuleList {
+        +modules: List[nn.Module]
+    }
+}
+
+package "transformers" as tf {
+    class PreTrainedModel {
+        +config: PretrainedConfig
+        +_init_weights(module)
+        +post_init()
+    }
+
+    class GenerationMixin {
+        +generate(...)
+        +sample(...)
+    }
+
+    class MoeModelOutputWithPast {
+        +last_hidden_state: torch.Tensor
+        +past_key_values: Cache
+        +hidden_states: Optional[Tuple[torch.Tensor]]
+        +attentions: Optional[Tuple[torch.Tensor]]
+        +router_logits: Optional[Tuple[torch.Tensor]]
+    }
+
+    class MoeCausalLMOutputWithPast {
+        +loss: Optional[torch.Tensor]
+        +aux_loss: Optional[torch.Tensor]
+        +logits: torch.Tensor
+        +past_key_values: Optional[Cache]
+        +hidden_states: Optional[Tuple[torch.Tensor]]
+        +attentions: Optional[Tuple[torch.Tensor]]
+        +router_logits: Optional[Tuple[torch.Tensor]]
+    }
+
+    class GradientCheckpointingLayer {
+        +gradient_checkpointing: bool
+    }
+}
+
+' 继承自外部类
+Qwen3MoePreTrainedModel --|> PreTrainedModel
+Qwen3MoeForCausalLM --|> GenerationMixin
+Qwen3MoeDecoderLayer --|> GradientCheckpointingLayer
+
+' 依赖外部输出类
+Qwen3MoeModel --> MoeModelOutputWithPast : returns
+Qwen3MoeForCausalLM --> MoeCausalLMOutputWithPast : returns
+
+' 所有类都继承自 nn.Module
+Qwen3MoePreTrainedModel --|> nn.Module
+Qwen3MoeModel --|> nn.Module
+Qwen3MoeForCausalLM --|> nn.Module
+Qwen3MoeDecoderLayer --|> nn.Module
+Qwen3MoeAttention --|> nn.Module
+Qwen3MoeSparseMoeBlock --|> nn.Module
+Qwen3MoeMLP --|> nn.Module
+Qwen3MoeRMSNorm --|> nn.Module
+Qwen3MoeRotaryEmbedding --|> nn.Module
+
+@enduml
